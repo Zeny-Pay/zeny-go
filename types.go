@@ -243,7 +243,6 @@ type PaymentAttempt struct {
 	Failure       *Failure       `json:"failure"`
 	CreatedAt     *time.Time     `json:"createdAt"`
 	ExpiresAt     *time.Time     `json:"expiresAt"`
-	UniqueCode    *Money         `json:"uniqueCode"`
 }
 
 // PaymentMethod is how an attempt is paid.
