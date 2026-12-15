@@ -11665,17 +11665,6 @@
             ],
             "format": "date-time",
             "description": "When the payer's instructions stop working; `null` until the provider\ngave them."
-          },
-          "uniqueCode": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/type.v1.Money"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The unique code added to `charge` so the payment can be told apart by\nits amount, on a payment method whose provider reports no reference;\n`null` on every other attempt. It is already in `charge`, is paid by\nthe payer and kept by the platform, and is never taken from the payment's\namount: it is not a fee and does not change `net`."
           }
         },
         "required": [
@@ -11688,8 +11677,7 @@
           "nextAction",
           "failure",
           "createdAt",
-          "expiresAt",
-          "uniqueCode"
+          "expiresAt"
         ]
       },
       "merchant.payment.v1.PaymentAttemptEvent": {
