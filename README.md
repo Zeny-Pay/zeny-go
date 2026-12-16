@@ -5,11 +5,10 @@ The Go SDK for the [Zeny](https://usezeny.com) Merchant API: create payment link
 The payer chooses how to pay (QRIS, virtual account, e-wallet) on Zeny's pay page, so you never handle a payment method yourself.
 
 ```sh
-go env -w GOPRIVATE=github.com/Zeny-Pay/*   # the module is private for now
 go get github.com/Zeny-Pay/zeny-go
 ```
 
-Your git must be able to read `github.com/Zeny-Pay/zeny-go` (for example `gh auth setup-git`).
+[![Go Reference](https://pkg.go.dev/badge/github.com/Zeny-Pay/zeny-go.svg)](https://pkg.go.dev/github.com/Zeny-Pay/zeny-go)
 
 ## Quick start
 
