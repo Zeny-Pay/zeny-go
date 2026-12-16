@@ -40,7 +40,7 @@
     },
     {
       "name": "SubBusinessVerificationService",
-      "description": "A sub-business's verification, put together by its platform.\n\nThe same requests and rules as a business's own verification, for one of\nyour sub-businesses. Only a business we have switched on as a platform\nmay call these routes (`403 platform_not_enabled`); another platform's\nsub-business, or an id that is not one of yours, answers\n`404 sub_business_not_found`. Sending the verification for review needs\nyour client's consent record: when they agreed, from which address, and to\nwhich version of the consent text.\n\nAuthenticate with `Authorization: Bearer sk_…`."
+      "description": "A sub-business's verification, put together by its platform.\n\nThe same requests and rules as a business's own verification, for one of\nyour sub-businesses. Only a business we have switched on as a platform\nmay call these routes (`403 platform_not_enabled`); another platform's\nsub-business, or an id that is not one of yours, answers\n`404 sub_business_not_found`, and one of your owned accounts (your own\nbusiness under another name, opened in the dashboard) `409\nowned_account_dashboard_only`: it follows your own verification. Sending\nthe verification for review needs\nyour client's consent record: when they agreed, from which address, and to\nwhich version of the consent text.\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
     {
       "name": "SubBusinessVerificationShareholderService",
@@ -48,7 +48,7 @@
     },
     {
       "name": "SubBusinessVerificationPapersService",
-      "description": "The details a sub-business's papers say, typed by its platform on a\nwizard draft (ADR-0059): the business's licence and tax numbers, founding\ndate and place, registered address, village and merchant category, and\neach person's birth place and date, home address, sex and occupation. A\nreviewer checks them against the uploaded papers before deciding. While\na wizard draft asks for them, `missing` names `registered_papers`,\n`registered_village`, `merchant_category` and `person_papers` (with\n`personId`), and the draft cannot be sent without them. Not available to\nevery platform yet (`400 feature_unavailable`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
+      "description": "The details a sub-business's papers say, typed by its platform on a\nwizard draft (ADR-0059): the business's licence and tax numbers, founding\ndate and place, registered address, optionally the village and merchant\ncategory, and each person's birth place and date, home address, sex and\noccupation. A reviewer checks them against the uploaded papers before\ndeciding. While a wizard draft asks for them, `missing` names\n`registered_papers` and `person_papers` (with `personId`), and the draft\ncannot be sent without them; it is sent without a village or a merchant\ncategory. Not available to every platform yet (`400 feature_unavailable`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
     {
       "name": "VerificationReferenceService",
@@ -72,7 +72,7 @@
     },
     {
       "name": "RefundService",
-      "description": "Refunds give a payer back the whole of a paid payment. You request one\nhere; our staff review every request and approve or reject it, so a new\nrefund is `pending` until then. Once approved it is\n`processing` while the payment provider pays it back, then `succeeded` or\n`failed`. A `failed` refund can still become `succeeded` if the provider\nlater reports it paid. A rejected request carries the `rejectionReason`.\n\nAuthenticate with the secret API key of one project\n(`Authorization: Bearer sk_live_…` or `sk_test_…`). The key's project is\nthe only one you read or refund: another project's payment answers\n`404 payment_not_found` and another project's refund\n`404 refund_not_found`."
+      "description": "Refunds give a payer back part or all of a paid payment, one refund at a\ntime, until what they paid is refunded in full. You request one here, for\nthe amount you name or, left out, all that is left; our staff review every request and approve or reject it, so a new\nrefund is `pending` until then. Once approved it is\n`processing` while the payment provider pays it back, then `succeeded` or\n`failed`. A `failed` refund can still become `succeeded` if the provider\nlater reports it paid. A rejected request carries the `rejectionReason`.\n\nAuthenticate with the secret API key of one project\n(`Authorization: Bearer sk_live_…` or `sk_test_…`). The key's project is\nthe only one you read or refund: another project's payment answers\n`404 payment_not_found` and another project's refund\n`404 refund_not_found`."
     },
     {
       "name": "SettlementService",
@@ -487,8 +487,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 60,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -1179,7 +1179,7 @@
           "PaymentLinkService"
         ],
         "summary": "Create payment link",
-        "description": "Creates an active payment link. A business that is not live answers\n`403 merchant_not_live`, and an archived project `403 project_archived`.\nA retry with the same `Idempotency-Key` and\nbody answers the first link with `Idempotent-Replayed: true`; the key\nwith another body answers `422 idempotency_key_reused`.",
+        "description": "Creates an active payment link. A business that is not live answers\n`403 merchant_not_live`, and an archived project `403 project_archived`.\nAn `amount` that none of the link's methods accepts (every one has a\nhigher minimum or a lower maximum) answers\n`400 amount_outside_method_limits`.\nA retry with the same `Idempotency-Key` and\nbody answers the first link with `Idempotent-Replayed: true`; the key\nwith another body answers `422 idempotency_key_reused`.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1269,8 +1269,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 60,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -1848,7 +1848,7 @@
           "PaymentService"
         ],
         "summary": "Create payment",
-        "description": "Creates a payment the payer can then pay. Nothing is charged yet: start\nan attempt next. The `reference` is your own order id and is unique in\nthe project; reusing it answers `409 duplicate_reference`, with the\nexisting payment's id in `error.details[0].id`.",
+        "description": "Creates a payment the payer can then pay. Nothing is charged yet: start\nan attempt next. The `reference` is your own order id and is unique in\nthe project; reusing it answers `409 duplicate_reference`, with the\nexisting payment's id in `error.details[0].id`. In Production, a\nbusiness that is not live yet (its go-live checklist is not done) or is\nsuspended or closed answers `403 merchant_not_live`: test with your\nSandbox key until then.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1938,8 +1938,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 6000,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 2
         }
       }
     },
@@ -2022,8 +2022,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 6000,
-          "windowSeconds": 60
+          "max": 100,
+          "windowSeconds": 2
         }
       }
     },
@@ -2034,7 +2034,7 @@
           "PaymentService"
         ],
         "summary": "Create payment attempt",
-        "description": "Starts paying a pending payment with an instrument and returns the new\nattempt. Show the payer its `nextAction`. When the payment provider\nrefuses the attempt, the answer is still `201`, with `status: \"failed\"`\nand a `failure`: it is not an error, so do not retry the same request;\nstart a new attempt (with a new key), perhaps with another instrument.\nAn attempt whose outcome is not known yet is `processing`, and so is one\nwhose reported money is under review. A payment whose latest attempt is\nstill open, or under review, answers `409 attempt_in_progress`.",
+        "description": "Starts paying a pending payment with an instrument and returns the new\nattempt. Show the payer its `nextAction`. When the payment provider\nrefuses the attempt, the answer is still `201`, with `status: \"failed\"`\nand a `failure`: it is not an error, so do not retry the same request;\nstart a new attempt (with a new key), perhaps with another instrument.\nAn attempt whose outcome is not known yet is `processing`, and so is one\nwhose reported money is under review. A payment whose latest attempt is\nstill open, or under review, answers `409 attempt_in_progress`. In\nProduction, a business that is not live answers `403 merchant_not_live`,\nas CreatePayment does; a retry with the key of an attempt already started\nstill answers that attempt.",
         "parameters": [
           {
             "name": "id",
@@ -2164,8 +2164,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 6000,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 2
         }
       }
     },
@@ -2176,7 +2176,7 @@
           "RefundService"
         ],
         "summary": "Create refund",
-        "description": "Requests the full refund of one of your project's paid payments. A\npayment has at most one refund that is not rejected: a second request\nanswers `409 refund_exists`, and a payment that is not paid, has a\ndispute or whose provider cannot refund it `409 payment_not_refundable`.\nA refund your available balance does not cover is refused at once with\n`409 refund_balance_short`: we never pay a refund with our own money.\nA payment method whose refund window has passed (GrabPay: 90 days)\nanswers `409 refund_window_closed`, with `details` `refund_window_days`\nand `paid_at` (the payment's instant, RFC 3339). Send an\n`Idempotency-Key`: the same key with the same body answers the\nrefund as it stands now, `201` with `Idempotent-Replayed: true`; the same\nkey with another body answers `422 idempotency_key_reused`.",
+        "description": "Requests the refund of one of your project's paid payments: `amount`,\nor all that is left when you leave it out. Our staff may lower the\namount before approving it (never raise it); the refund's\n`requestedCharge` then keeps what you asked. An amount above what is\nleft answers `409 refund_amount_too_large` with the amount left in the\n`remaining` detail, an amount below what is left on a method that\nrefunds only in full `409 refund_partial_not_supported` (also with\n`remaining`), an amount in another currency than the one the payer was\ncharged in `400 currency_not_supported`, and an amount of zero or with\nmore decimals than that currency `400 invalid_refund_amount`.\nA payment has at most one open refund (pending or\nprocessing): a second request while one is open answers `409\nrefund_exists`, a payment already refunded in full `409\npayment_fully_refunded`, a payment whose provider allows no more\nrefunds on it `409 refund_limit_reached`, and a payment that is not\npaid, has a dispute or whose provider cannot refund it `409\npayment_not_refundable`.\nA refund your available balance does not cover is refused at once with\n`409 refund_balance_short`: we never pay a refund with our own money.\nOnly a payment made with an international method (a card, or a wallet\nor QR code of another country) is refunded: any other answers `409\nrefund_method_not_international`.\nA payment method whose refund window has passed (GrabPay: 90 days)\nanswers `409 refund_window_closed`, with `details` `refund_window_days`\nand `paid_at` (the payment's instant, RFC 3339). Every request carries\na `note` saying why the payer is refunded and one proof file (a PNG,\nJPEG or PDF read from its bytes, at most 2.5 MiB) that our staff read\nbefore approving: a missing one is `400 field_required`, a blank note\n(only spaces or invisible characters) `400 refund_note_required`, a file\nof another type `400 file_type_not_allowed`, a larger one `400\nfile_too_large`. Send an\n`Idempotency-Key`: the same key with the same body answers the\nrefund as it stands now, `201` with `Idempotent-Replayed: true`; the same\nkey with another body (another note or file included) answers `422\nidempotency_key_reused`.",
         "parameters": [
           {
             "name": "paymentId",
@@ -2202,12 +2202,12 @@
           }
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "CreateRefundRequest asks for one payment's full refund.",
+                "description": "CreateRefundRequest asks for the refund of part or all of what is left of\none payment.",
                 "properties": {
                   "reason": {
                     "type": "string",
@@ -2217,8 +2217,36 @@
                       "fraudulent"
                     ],
                     "description": "Why: requested_by_customer, duplicate or fraudulent."
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "minLength": 1,
+                    "description": "Why the payer is refunded, in your words: required, 1 to 5,000\ncharacters, not only spaces or invisible characters, no NUL (`400\nrefund_note_required` otherwise). Markdown text (bold, italic, lists, quotes, code\nand links), stored as text and never as HTML; our staff read it. Leave out\ncard and ID numbers: our staff do not need them."
+                  },
+                  "proofFileName": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "pattern": "^[^\\x00]*$",
+                    "minLength": 1,
+                    "description": "The proof file's name, as your system had it: 1 to 255 characters, no\nNUL. It is cleaned when stored."
+                  },
+                  "proofFile": {
+                    "type": "string",
+                    "contentEncoding": "base64",
+                    "minLength": 1,
+                    "description": "The proof of why the refund is due (the payer's request, the duplicate\ncharge, the evidence of fraud): a PNG, JPEG or PDF (read from its\nbytes), at most 2.5 MiB, as base64 in JSON. Not a data URL. It is\nstored sealed; only our staff open it. Cover card and ID numbers, send\nonly what shows why the refund is due, and do not log the request body:\nit carries this file."
+                  },
+                  "amount": {
+                    "$ref": "#/components/schemas/type.v1.MoneyInput",
+                    "description": "What the payer gets back, in the currency they were charged in (the\nrefund's `charge` currency), above zero and at most what is left to\nrefund. Leave it out to refund all that is left."
                   }
                 },
+                "required": [
+                  "note",
+                  "proofFileName",
+                  "proofFile"
+                ],
                 "additionalProperties": false
               }
             }
@@ -2292,8 +2320,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 600,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -2471,7 +2499,7 @@
           "PayoutService"
         ],
         "summary": "Create payout",
-        "description": "Requests a payout and reserves its money (`debit`) from the project's\navailable balance. The `reference` is your own id and is unique in the\nproject; reusing it answers `409 duplicate_reference`, with the existing\npayout's id in `error.details[0].id`. The beneficiary must exist\n(`404 beneficiary_not_found`), not be deleted (`409\nbeneficiary_deleted`) and have a passing name check\n(`409 name_check_required`, `409 name_check_failed`; `409\nname_check_pending` while staff verify the account by hand). The balance must\ncover the debit (`409 insufficient_balance`), and the amount the fee\nwhen the beneficiary bears it (`400 amount_below_fee`). A merchant that\ncannot send money now is `403 merchant_not_live`, an archived project\n`403 project_archived`, and a merchant that owes the platform\n`409 outstanding_debt`. A sub-business cannot pay out to an account its\nplatform has saved (`400 platform_account_not_allowed`).",
+        "description": "Requests a payout and reserves its money (`debit`) from the project's\navailable balance. The `reference` is your own id and is unique in the\nproject; reusing it answers `409 duplicate_reference`, with the existing\npayout's id in `error.details[0].id`. The beneficiary must exist\n(`404 beneficiary_not_found`), not be deleted (`409\nbeneficiary_deleted`) and have a passing name check\n(`409 name_check_required`, `409 name_check_failed`; `409\nname_check_pending` while staff verify the account by hand). The balance must\ncover the debit (`409 insufficient_balance`), and the amount the fee\nwhen the beneficiary bears it (`400 amount_below_fee`). A merchant that\ncannot send money now is `403 merchant_not_live`, an archived project\n`403 project_archived`, and a merchant that owes the platform\n`409 outstanding_debt`. A sub-business cannot pay out to an account its\nplatform, or one of the platform's own accounts, has saved\n(`400 platform_account_not_allowed`).",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -2564,8 +2592,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 3000,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -2648,8 +2676,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 6000,
-          "windowSeconds": 60
+          "max": 100,
+          "windowSeconds": 2
         }
       }
     },
@@ -2766,8 +2794,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 600,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -3289,8 +3317,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 60,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -3385,7 +3413,7 @@
           "SubBusinessService"
         ],
         "summary": "Create sub business api key",
-        "description": "Creates an API key for a sub-business's default project: call the\npayment routes with it to take payments in that sub-business's name.\nThe answer holds the whole key once; only its hash is kept. In\nproduction a key is live and needs the sub-business verified\n(`403 verification_required`); a sub-business holds at most 50 live\nkeys (`409 api_key_limit_reached`). It takes no `Idempotency-Key`: a\nretry after a lost answer makes a second key; revoke the one you did\nnot receive with RevokeSubBusinessApiKey.",
+        "description": "Creates an API key for a sub-business's default project: call the\npayment routes with it to take payments in that sub-business's name.\nThe answer holds the whole key once; only its hash is kept. In\nproduction a key is live and needs the sub-business verified\n(`403 verification_required`); a sub-business holds at most 50 live\nkeys (`409 api_key_limit_reached`). One of your owned accounts gets its\nkeys in the dashboard (`409 owned_account_dashboard_only`). It takes no `Idempotency-Key`: a\nretry after a lost answer makes a second key; revoke the one you did\nnot receive with RevokeSubBusinessApiKey.",
         "parameters": [
           {
             "name": "subBusinessId",
@@ -3586,7 +3614,7 @@
           "SubBusinessPayoutAccountService"
         ],
         "summary": "Create sub business payout account",
-        "description": "Adds a bank account for the sub-business. An account it already has is\n`409 beneficiary_exists`, with that account's id in `details[0].id`, so a\nretry after a lost answer finds the one it made; past the business's caps\non saving accounts is `429 beneficiary_limit_reached`.",
+        "description": "Adds a bank account for the sub-business. An account it already has is\n`409 beneficiary_exists`, with that account's id in `details[0].id`, so a\nretry after a lost answer finds the one it made; past the business's caps\non saving accounts is `429 beneficiary_limit_reached`; an account held\nin your platform's legal name is `400 platform_holder_not_allowed`.",
         "parameters": [
           {
             "name": "subBusinessId",
@@ -4308,12 +4336,12 @@
                   "registeredRegionCode": {
                     "type": "string",
                     "pattern": "^([0-9]{2}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]{4})?$",
-                    "description": "The registered village's Kemendagri code from\nVerificationReferenceService.SearchVerificationRegions, such as\n31.71.01.1001; empty abroad. Listed as missing until given in\nIndonesia."
+                    "description": "The registered village's Kemendagri code from\nVerificationReferenceService.SearchVerificationRegions, such as\n31.71.01.1001; empty abroad. Optional: a draft is sent without it."
                   },
                   "merchantCategoryCode": {
                     "type": "string",
                     "pattern": "^([0-9]{4})?$",
-                    "description": "The merchant category code (MCC) from\nVerificationReferenceService.SearchVerificationMerchantCategories.\nListed as missing until given."
+                    "description": "The merchant category code (MCC) from\nVerificationReferenceService.SearchVerificationMerchantCategories.\nOptional: a draft is sent without it."
                   }
                 },
                 "required": [
@@ -5321,8 +5349,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 60,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -5688,8 +5716,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 60,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -5979,8 +6007,8 @@
           ]
         },
         "x-rate-limit": {
-          "max": 600,
-          "windowSeconds": 60
+          "max": 50,
+          "windowSeconds": 5
         }
       }
     },
@@ -9274,6 +9302,10 @@
             ],
             "format": "date-time",
             "description": "When it was created."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`managed`: a client of the platform with its own verification, the\nonly kind the API creates. A platform's own owned accounts, opened in\nthe dashboard, are `owned`. Accept a value you do not know yet."
           }
         },
         "required": [
@@ -9283,7 +9315,8 @@
           "name",
           "entityType",
           "status",
-          "createdAt"
+          "createdAt",
+          "kind"
         ]
       },
       "merchant.business.v1.SubBusinessApiKey": {
@@ -9369,7 +9402,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 32,
-            "description": "The version of the consent text your client agreed to; the current one\nis `2026-11-18`."
+            "description": "The version of the consent text your client agreed to; the current one\nis `2026-12-09`."
           }
         },
         "required": [
@@ -9867,7 +9900,7 @@
           },
           "field": {
             "type": "string",
-            "description": "The missing detail of the business step: business_url,\nbusiness_phone, industry, product_description, operational_address,\nrepresentative or payout_account (save that step again with it); or\nof its papers: registered_papers, registered_village or\nmerchant_category (SaveSubBusinessVerificationPapers), person_papers\nwith person_id (SaveSubBusinessVerificationPersonPapers); \"\" for a\nperson or a document. Accept a value you do not know yet."
+            "description": "The missing detail of the business step: business_url,\nbusiness_phone, industry, product_description, operational_address,\nrepresentative or payout_account (save that step again with it); or\nof its papers: registered_papers\n(SaveSubBusinessVerificationPapers), person_papers with person_id\n(SaveSubBusinessVerificationPersonPapers); \"\" for a person or a\ndocument. Accept a value you do not know yet."
           }
         },
         "required": [
@@ -10389,7 +10422,7 @@
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$"
             },
             "maxItems": 30,
-            "description": "The instruments the payer may choose from (\"BCA\", \"QRIS\", \"GOPAY\"),\nat most 30, each once: virtual accounts, QRIS and e-wallets. Omit it,\nor send `[]`, to offer every instrument the payer can use."
+            "description": "The instruments the payer may choose from (\"BCA\", \"QRIS\", \"GOPAY\"),\nat most 30, each once: virtual accounts, QRIS, e-wallets, wallets\nand QR codes abroad, and the card (`CARD`). Omit it,\nor send `[]`, to offer every instrument the payer can use."
           },
           "successRedirectUrl": {
             "type": "string",
@@ -10966,14 +10999,15 @@
                 "type": "string",
                 "enum": [
                   "included",
-                  "added"
+                  "added",
+                  "none"
                 ]
               },
               {
                 "type": "string"
               }
             ],
-            "description": "included: the fee already holds VAT. added: VAT is charged on top of\nit. Accept a value you do not know yet."
+            "description": "included: the fee already holds VAT. added: VAT is charged on top of\nit. none: no VAT is charged on the fee. Accept a value you do not know yet."
           },
           "tierBasis": {
             "anyOf": [
@@ -12184,7 +12218,6 @@
                   "card",
                   "bank_transfer",
                   "crypto",
-                  "paypal",
                   "wallet_abroad",
                   "qr_abroad"
                 ]
@@ -12193,7 +12226,7 @@
                 "type": "string"
               }
             ],
-            "description": "va, qris, ewallet, card, bank_transfer, crypto, paypal, wallet_abroad or qr_abroad. Accept a value\nyou do not know yet."
+            "description": "va, qris, ewallet, card, bank_transfer, crypto, wallet_abroad or qr_abroad. Accept a value\nyou do not know yet."
           },
           "instrument": {
             "type": "string",
@@ -12260,7 +12293,7 @@
       },
       "merchant.payment.v1.Refund": {
         "type": "object",
-        "description": "Refund is one payment's full refund and where it stands.",
+        "description": "Refund is one refund of a payment, in full or in part, and where it\nstands.",
         "properties": {
           "id": {
             "type": "string",
@@ -12283,7 +12316,7 @@
                 "type": "null"
               }
             ],
-            "description": "The payment's price, in its currency: the payment's whole amount. What\nthe payer gets back and what leaves your balance is `charge`."
+            "description": "This refund's share of the payment's price, in its currency: the\npayment's whole amount for a full refund, less for a partial one. What\nthe payer gets back and what leaves your balance is `charge`."
           },
           "reason": {
             "anyOf": [
@@ -12349,7 +12382,18 @@
                 "type": "null"
               }
             ],
-            "description": "What the payer gets back: everything the payer paid, a fee they bore\nincluded, less the unique code that stays with us, in the currency they\nwere charged in. Larger than `amount` when the payer bore a fee. What\nleaves your balance is this plus the payment method's refund fee (and, for\na payment charged in another currency, the exchange estimate); the\nrefund's activity row `net` shows that debit once it succeeds."
+            "description": "What the payer gets back, in the currency they were charged in: for a\nfull refund everything the payer paid, a fee they bore included, less\nthe unique code that stays with us; for a partial one the part our\nstaff approved. Larger than `amount` when the payer bore a fee. What\nleaves your balance is this plus the payment method's refund fee (and, for\na payment charged in another currency, the exchange estimate); the\nrefund's activity row `net` shows that debit once it succeeds."
+          },
+          "requestedCharge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What you asked the payer to get back, in the same currency as `charge`,\nwhen it differs from `charge`: the refund was lowered after you asked\n(our staff review every request). `null` when it is for the amount\nasked, and for a refund you did not ask for."
           }
         },
         "required": [
@@ -12362,7 +12406,8 @@
           "rejectionReason",
           "createdAt",
           "resolvedAt",
-          "charge"
+          "charge",
+          "requestedCharge"
         ]
       },
       "merchant.payment.v1.RefundEvent": {
@@ -13262,14 +13307,15 @@
                 "type": "string",
                 "enum": [
                   "declined",
-                  "processing_error"
+                  "processing_error",
+                  "provider_busy"
                 ]
               },
               {
                 "type": "string"
               }
             ],
-            "description": "declined: the provider refused it (a payment: the payer may try\nanother instrument; a verification: a check refused the evidence).\nprocessing_error: it failed for another reason after it was sent."
+            "description": "declined: the provider refused it (a payment: the payer may try\nanother instrument; a verification: a check refused the evidence).\nprocessing_error: it failed for another reason after it was sent.\nprovider_busy: the provider was too busy to take it when it was sent,\nso nothing exists there; try again in a moment."
           },
           "message": {
             "type": "string",
