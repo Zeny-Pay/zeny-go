@@ -250,11 +250,13 @@ func (s *OwnQRISService) RetrieveForSubBusiness(ctx context.Context, id string) 
 	return call(ctx, s.t, request{method: http.MethodGet, path: p}, setOwnQRIS)
 }
 
-// RequestForSubBusiness asks for your client sub-business's own QRIS with
-// your client's own consent record. Platforms only.
+// RequestForSubBusiness asks for your sub-business's own QRIS: a managed
+// client's with your client's own consent record (Consent), an owned
+// account's with the notice version you agreed to (ConsentVersion).
+// Platforms only.
 func (s *OwnQRISService) RequestForSubBusiness(ctx context.Context, id string, params *RequestSubBusinessOwnQRISParams) (*OwnQRIS, error) {
-	if params == nil || params.Consent == nil {
-		return nil, errors.New("zeny: request needs your client's Consent")
+	if params == nil || (params.Consent == nil && params.ConsentVersion == "") {
+		return nil, errors.New("zeny: request needs your client's Consent, or your ConsentVersion for an owned account")
 	}
 	p, err := path("biz_", "/sub-businesses/{id}/own-qris/request", id)
 	if err != nil {

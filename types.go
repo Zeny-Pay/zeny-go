@@ -528,7 +528,12 @@ type ClientConsent struct {
 }
 
 // RequestSubBusinessOwnQRISParams is the body of OwnQRIS.RequestForSubBusiness.
+// Send Consent for a managed client, or ConsentVersion for an owned account
+// (an outlet of your own business, which asks on your own verification).
 type RequestSubBusinessOwnQRISParams struct {
 	Details *OwnQRISDetails `json:"details,omitempty"`
-	Consent *ClientConsent  `json:"consent"`
+	// Consent is your managed client's own record of agreeing.
+	Consent *ClientConsent `json:"consent,omitempty"`
+	// ConsentVersion is the notice version you agreed to, for an owned account.
+	ConsentVersion string `json:"consentVersion,omitempty"`
 }

@@ -48,7 +48,7 @@
     },
     {
       "name": "SubBusinessOwnQrisService",
-      "description": "A client account's request for a QRIS of its own, made by its platform.\n\nThe same request as your own, for one of your sub-businesses that is a\nclient (its own verification approved). Only a business we have switched\non as a platform may call these routes (`403 platform_not_enabled`);\nanother platform's sub-business, or an id that is not one of yours,\nanswers `404 sub_business_not_found`, and one of your owned accounts `409\nowned_account_dashboard_only`. Asking shares your client's verified\npapers with the QRIS issuer, so it carries your client's own consent\nrecord: when they agreed, from which address, and to which version of the\nnotice (`consentVersion` of the read).\n\nAuthenticate with `Authorization: Bearer sk_…`."
+      "description": "A sub-business's request for a QRIS of its own, made by its platform.\n\nThe same request as your own, for one of your sub-businesses. Only a\nbusiness we have switched on as a platform may call these routes (`403\nplatform_not_enabled`); another platform's sub-business, or an id that is\nnot one of yours, answers `404 sub_business_not_found`. For a client (its\nown verification approved), asking shares your client's verified papers\nwith the QRIS issuer, so it carries your client's own consent record: when\nthey agreed, from which address, and to which version of the notice\n(`consentVersion` of the read). For one of your owned accounts, an outlet\nof your own business, the papers are your own approved verification's and\nthe QRIS is registered in the outlet's name: you send `consentVersion`, as\nfor your own request.\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
     {
       "name": "SubBusinessService",
@@ -3857,7 +3857,7 @@
           "SubBusinessOwnQrisService"
         ],
         "summary": "Request sub business own qris",
-        "description": "Asks for the sub-business's own QRIS with your client's consent record\nand answers where the request stands afterwards. The same details,\nanswers and refusals as your own request; a consent record that cannot\nstand is `400 client_consent_invalid` (older than 30 days, in the\nfuture, or not from a public address) or `400 consent_required` (not\nthe current notice's version).",
+        "description": "Asks for the sub-business's own QRIS with your client's consent record,\nor your own notice version for an owned account, and answers where the\nrequest stands afterwards. The same details,\nanswers and refusals as your own request; a consent record that cannot\nstand is `400 client_consent_invalid` (older than 30 days, in the\nfuture, or not from a public address) or `400 consent_required` (not\nthe current notice's version).",
         "parameters": [
           {
             "name": "subBusinessId",
@@ -3871,7 +3871,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -3884,12 +3884,14 @@
                   },
                   "consent": {
                     "$ref": "#/components/schemas/merchant.business.v1.SubBusinessClientConsent",
-                    "description": "Your client's consent to the notice, as you recorded it when they\nagreed: its `termsVersion` is the read's `consentVersion`."
+                    "description": "For a client: your client's consent to the notice, as you recorded it\nwhen they agreed; its `termsVersion` is the read's `consentVersion`.\nRequired for a client (`400 client_consent_invalid` without it), not\nread for an owned account."
+                  },
+                  "consentVersion": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "description": "For an owned account: the version of the notice your business agreed\nto, the read's `consentVersion` (`400 consent_required` otherwise). Not\nread for a client."
                   }
                 },
-                "required": [
-                  "consent"
-                ],
                 "additionalProperties": false
               }
             }

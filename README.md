@@ -71,7 +71,7 @@ A full program is in [`examples/webhook`](examples/webhook/main.go).
 - `Payments`: `Retrieve`
 - `Payouts`: `Create`, `Retrieve`, `Cancel` (every payout is approved by a second person at Zeny before it is sent)
 - `TestFunds`: `Create` (Sandbox only)
-- `OwnQRIS`: `Retrieve` and `Request` for your own business; `RetrieveForSubBusiness` and `RequestForSubBusiness` for a platform's client, with the client's own consent record. Read first: `Ask` names the details to send, and `ConsentVersion` is the notice to agree to. Our staff check every request before it goes on.
+- `OwnQRIS`: `Retrieve` and `Request` for your own business; `RetrieveForSubBusiness` and `RequestForSubBusiness` for a platform's sub-business: a managed client with the client's own consent record (`Consent`), an owned account (your own outlet, asking on your verification) with your `ConsentVersion`. Read first: `Ask` names the details to send, and `ConsentVersion` is the notice to agree to. Our staff check every request before it goes on.
 - `ConstructEvent`, with `Event.Payment()`, `Event.Payout()`, `Event.PaymentAttempt()` and `Event.Dispute()` to decode the object
 
 The same routes as the [Node SDK](https://www.npmjs.com/package/@usezeny/node). Every other Merchant API route works with plain HTTP: see the API reference in your dashboard.
