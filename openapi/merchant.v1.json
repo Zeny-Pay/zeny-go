@@ -31,14 +31,6 @@
       "description": "Subscriptions bill a customer on a plan's schedule. We cut an invoice at\nthe start of every period and email the customer its pay link, where\nthey pay with any method your checkout offers. An invoice stays payable\nfor its window (7 days by default) and we remind the customer before it\ncloses; by default the subscription is canceled when it closes unpaid.\nThe subscriptions live in your API key's project.\n\nCreate takes an `Idempotency-Key`: send the same key again after a\ntimeout or a 5xx and you get the first subscription, with\n`Idempotent-Replayed: true`, and nothing is billed twice."
     },
     {
-      "name": "SubBusinessService",
-      "description": "Sub-businesses: your clients, onboarded through your platform.\nOnly a business we have switched on as a platform may call these routes;\nany other key answers `403 platform_not_enabled`.\n\nAuthenticate with `Authorization: Bearer sk_…`."
-    },
-    {
-      "name": "SubBusinessPayoutAccountService",
-      "description": "The bank account a sub-business is paid out to.\n\nA sub-business's balance is withdrawn only to an account in its own legal\nname: add the account here, name it on the verification draft\n(`payoutAccountId`), and once our team approves the verification and the\nholder name matches the business's legal name, it becomes the primary\npayout account. An account in anyone else's name, your platform's\nincluded, never becomes one. Only a business we have switched on as a\nplatform may call this route (`403 platform_not_enabled`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
-    },
-    {
       "name": "SubBusinessVerificationService",
       "description": "A sub-business's verification, put together by its platform.\n\nThe same requests and rules as a business's own verification, for one of\nyour sub-businesses. Only a business we have switched on as a platform\nmay call these routes (`403 platform_not_enabled`); another platform's\nsub-business, or an id that is not one of yours, answers\n`404 sub_business_not_found`, and one of your owned accounts (your own\nbusiness under another name, opened in the dashboard) `409\nowned_account_dashboard_only`: it follows your own verification. Sending\nthe verification for review needs\nyour client's consent record: when they agreed, from which address, and to\nwhich version of the consent text.\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
@@ -49,6 +41,22 @@
     {
       "name": "SubBusinessVerificationPapersService",
       "description": "The details a sub-business's papers say, typed by its platform on a\nwizard draft (ADR-0059): the business's licence and tax numbers, founding\ndate and place, registered address, optionally the village and merchant\ncategory, and each person's birth place and date, home address, sex and\noccupation. A reviewer checks them against the uploaded papers before\ndeciding. While a wizard draft asks for them, `missing` names\n`registered_papers` and `person_papers` (with `personId`), and the draft\ncannot be sent without them; it is sent without a village or a merchant\ncategory. Not available to every platform yet (`400 feature_unavailable`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
+    },
+    {
+      "name": "OwnQrisService",
+      "description": "Your business's request for a QRIS of its own.\n\nBy default your QRIS payments run on a QRIS the platform holds. A\nbusiness that asks gets one registered in its own name. You ask once:\nour staff check the details against your verified papers, and only then\ndoes the request go on to the QRIS issuer, which decides. Asking changes\nno payment method you already have.\n\nRead where you stand first: `ask` names the details still needed. Asking\nshares your verified papers and the details you send with the QRIS\nissuer, so send the version of the notice you agreed to\n(`consentVersion`). Only a full key may call these routes.\n\nAuthenticate with `Authorization: Bearer sk_…`."
+    },
+    {
+      "name": "SubBusinessOwnQrisService",
+      "description": "A client account's request for a QRIS of its own, made by its platform.\n\nThe same request as your own, for one of your sub-businesses that is a\nclient (its own verification approved). Only a business we have switched\non as a platform may call these routes (`403 platform_not_enabled`);\nanother platform's sub-business, or an id that is not one of yours,\nanswers `404 sub_business_not_found`, and one of your owned accounts `409\nowned_account_dashboard_only`. Asking shares your client's verified\npapers with the QRIS issuer, so it carries your client's own consent\nrecord: when they agreed, from which address, and to which version of the\nnotice (`consentVersion` of the read).\n\nAuthenticate with `Authorization: Bearer sk_…`."
+    },
+    {
+      "name": "SubBusinessService",
+      "description": "Sub-businesses: your clients, onboarded through your platform.\nOnly a business we have switched on as a platform may call these routes;\nany other key answers `403 platform_not_enabled`.\n\nAuthenticate with `Authorization: Bearer sk_…`."
+    },
+    {
+      "name": "SubBusinessPayoutAccountService",
+      "description": "The bank account a sub-business is paid out to.\n\nA sub-business's balance is withdrawn only to an account in its own legal\nname: add the account here, name it on the verification draft\n(`payoutAccountId`), and once our team approves the verification and the\nholder name matches the business's legal name, it becomes the primary\npayout account. An account in anyone else's name, your platform's\nincluded, never becomes one. Only a business we have switched on as a\nplatform may call this route (`403 platform_not_enabled`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
     {
       "name": "VerificationReferenceService",
@@ -1016,6 +1024,157 @@
         },
         "x-rate-limit": {
           "max": 600,
+          "windowSeconds": 60
+        }
+      }
+    },
+    "/api/merchant/v1/own-qris": {
+      "get": {
+        "operationId": "OwnQrisService_GetOwnQris",
+        "tags": [
+          "OwnQrisService"
+        ],
+        "summary": "Get own qris",
+        "description": "Reads where your business stands with the request and which details\nyou send to make it. It changes nothing. `status: \"unavailable\"` means\nthe request is not offered to your business: it is not live, has no\napproved verification, is registered outside Indonesia, is an account\nyour platform owns, or the request is not open to it yet.",
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.business.v1.OwnQris"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.own_qris.read"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 120,
+          "windowSeconds": 60
+        }
+      }
+    },
+    "/api/merchant/v1/own-qris/request": {
+      "post": {
+        "operationId": "OwnQrisService_RequestOwnQris",
+        "tags": [
+          "OwnQrisService"
+        ],
+        "summary": "Request own qris",
+        "description": "Asks for your business's own QRIS and answers where the request stands\nafterwards (`checking`: our staff check the details before anything\ngoes on). Send only the details the read asked (`ask`): a detail not\nasked is ignored. A detail asked and left out or not valid is a 400\nwhose `code` names it (`registration_details_missing`,\n`registration_tax_number_required`, `unknown_region`,\n`unknown_merchant_category`, `invalid_tax_number`). The same request\nsent twice is kept once, so it takes no `Idempotency-Key`. Refused as\n`409 own_qris_unavailable` when the request is not for your business,\n`409 own_qris_contact_support` when sending details cannot finish it\n(contact support), `400 own_qris_tax_card_required` when\n`ask.taxCardPhoto` is true (upload the photo in the dashboard first),\n`400 consent_required` when `consentVersion` is not the current notice\nand `400 feature_unavailable` while the request is not open to your\nbusiness yet.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/merchant.business.v1.RequestOwnQrisRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.business.v1.OwnQris"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.own_qris.write"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 10,
           "windowSeconds": 60
         }
       }
@@ -3564,6 +3723,199 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/merchant.business.v1.SubBusinessApiKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.sub_businesses.write"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 10,
+          "windowSeconds": 60
+        }
+      }
+    },
+    "/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris": {
+      "get": {
+        "operationId": "SubBusinessOwnQrisService_GetSubBusinessOwnQris",
+        "tags": [
+          "SubBusinessOwnQrisService"
+        ],
+        "summary": "Get sub business own qris",
+        "description": "Reads where the sub-business stands with the request and which details\nyou send to make it. It changes nothing. `status: \"unavailable\"` means\nthe request is not offered to it: it is not live, has no approved\nverification, is registered outside Indonesia, or the request is not\nopen to your platform yet.",
+        "parameters": [
+          {
+            "name": "subBusinessId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^biz_[0-9a-f-]{36}$"
+            },
+            "description": "The sub-business's id (`biz_…`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.business.v1.OwnQris"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.sub_businesses.read"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 120,
+          "windowSeconds": 60
+        }
+      }
+    },
+    "/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris/request": {
+      "post": {
+        "operationId": "SubBusinessOwnQrisService_RequestSubBusinessOwnQris",
+        "tags": [
+          "SubBusinessOwnQrisService"
+        ],
+        "summary": "Request sub business own qris",
+        "description": "Asks for the sub-business's own QRIS with your client's consent record\nand answers where the request stands afterwards. The same details,\nanswers and refusals as your own request; a consent record that cannot\nstand is `400 client_consent_invalid` (older than 30 days, in the\nfuture, or not from a public address) or `400 consent_required` (not\nthe current notice's version).",
+        "parameters": [
+          {
+            "name": "subBusinessId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^biz_[0-9a-f-]{36}$"
+            },
+            "description": "The sub-business's id (`biz_…`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "RequestSubBusinessOwnQrisRequest is the sub-business's request and your\nclient's consent to the notice.",
+                "properties": {
+                  "details": {
+                    "$ref": "#/components/schemas/merchant.business.v1.OwnQrisDetails",
+                    "description": "The details the read asked for."
+                  },
+                  "consent": {
+                    "$ref": "#/components/schemas/merchant.business.v1.SubBusinessClientConsent",
+                    "description": "Your client's consent to the notice, as you recorded it when they\nagreed: its `termsVersion` is the read's `consentVersion`."
+                  }
+                },
+                "required": [
+                  "consent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.business.v1.OwnQris"
                 }
               }
             }
@@ -9266,6 +9618,133 @@
           "hasMore",
           "nextCursor"
         ]
+      },
+      "merchant.business.v1.OwnQris": {
+        "type": "object",
+        "description": "OwnQris is where a business stands with its request for a QRIS of its own.",
+        "properties": {
+          "object": {
+            "type": "string",
+            "description": "Always \"own_qris\"."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unavailable",
+                  "available",
+                  "checking",
+                  "returned",
+                  "registering",
+                  "registered",
+                  "contact_support"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Where the request stands. unavailable: not offered to this business.\navailable: it may ask now; `ask` names what to send. checking: asked,\nand our staff are checking the details. returned: our staff sent it\nback; `returnReason` says why and `ask` names what to send again.\nregistering: checked, and on its way to the QRIS issuer. registered: the\nbusiness holds its own QRIS. contact_support: sending details cannot\nfinish the request; contact support. Accept a value you do not know yet."
+          },
+          "returnReason": {
+            "type": "string",
+            "description": "Why our staff sent the request back: `tax_card_unreadable`,\n`tax_number_mismatch`, `village_wrong` or `category_wrong`. Empty unless\n`status` is `returned`. Accept a value you do not know yet."
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/merchant.business.v1.OwnQrisAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which details to send. All four are false unless `status` is\n`available` or `returned`."
+          },
+          "consentVersion": {
+            "type": "string",
+            "description": "The version of the notice to agree to and send back with the request."
+          }
+        },
+        "required": [
+          "object",
+          "status",
+          "returnReason",
+          "ask",
+          "consentVersion"
+        ]
+      },
+      "merchant.business.v1.OwnQrisAsk": {
+        "type": "object",
+        "description": "OwnQrisAsk names the details a request still needs. A detail is asked\nwhen the approved verification lacks it, or when our staff sent the\nrequest back naming it.",
+        "properties": {
+          "village": {
+            "type": "boolean",
+            "description": "Send `details.regionCode`."
+          },
+          "category": {
+            "type": "boolean",
+            "description": "Send `details.merchantCategoryCode`."
+          },
+          "taxNumber": {
+            "type": "boolean",
+            "description": "Send `details.taxNumber`."
+          },
+          "taxCardPhoto": {
+            "type": "boolean",
+            "description": "Upload a photo of the business's tax card in the dashboard first: the\nrequest is refused until it is on file."
+          }
+        },
+        "required": [
+          "village",
+          "category",
+          "taxNumber",
+          "taxCardPhoto"
+        ]
+      },
+      "merchant.business.v1.OwnQrisDetails": {
+        "type": "object",
+        "description": "OwnQrisDetails are the details a request sends, each only when the read\nasked for it.",
+        "properties": {
+          "regionCode": {
+            "type": "string",
+            "pattern": "^([0-9]{2}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]{4})?$",
+            "description": "The registered village's Kemendagri code, such as 31.71.01.1001, from\n`GET /api/merchant/v1/verification-regions`. Only when `ask.village` is\ntrue."
+          },
+          "merchantCategoryCode": {
+            "type": "string",
+            "pattern": "^([0-9]{4})?$",
+            "description": "The merchant category code (MCC), from\n`GET /api/merchant/v1/verification-merchant-categories`. Only when\n`ask.category` is true."
+          },
+          "taxNumber": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "description": "The number printed on the business's tax card (NPWP); dots, dashes and\nspaces are accepted. Only when `ask.taxNumber` is true."
+          }
+        },
+        "additionalProperties": false
+      },
+      "merchant.business.v1.RequestOwnQrisRequest": {
+        "type": "object",
+        "description": "RequestOwnQrisRequest is your business's request and the notice you\nagreed to.",
+        "properties": {
+          "details": {
+            "$ref": "#/components/schemas/merchant.business.v1.OwnQrisDetails",
+            "description": "The details the read asked for."
+          },
+          "consentVersion": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "description": "The version of the notice your business agreed to: its verified details\nand the ones sent here are shared with the QRIS issuer to register the\nQRIS in its name, and kept encrypted as long as the law requires. Must\nbe the read's `consentVersion`."
+          }
+        },
+        "required": [
+          "consentVersion"
+        ],
+        "additionalProperties": false
       },
       "merchant.business.v1.SubBusiness": {
         "type": "object",

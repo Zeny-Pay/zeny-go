@@ -459,3 +459,76 @@ func decodeObject[T any](e *Event) (*T, error) {
 	}
 	return &v, nil
 }
+
+// ---- Own QRIS ----
+
+// OwnQRIS is where a business stands with its request for a QRIS of its own.
+type OwnQRIS struct {
+	Object string `json:"object"`
+	// Status is one of the OwnQRIS* constants; accept a value you do not know.
+	Status string `json:"status"`
+	// ReturnReason says why the request was sent back; set only when Status
+	// is OwnQRISReturned.
+	ReturnReason string `json:"returnReason"`
+	// Ask names the details the request still needs.
+	Ask *OwnQRISAsk `json:"ask"`
+	// ConsentVersion is the notice version to agree to and send back.
+	ConsentVersion string `json:"consentVersion"`
+
+	LastResponse *Response `json:"-"`
+}
+
+// Where an own-QRIS request stands. The API may add more.
+const (
+	OwnQRISUnavailable    = "unavailable"
+	OwnQRISAvailable      = "available"
+	OwnQRISChecking       = "checking"
+	OwnQRISReturned       = "returned"
+	OwnQRISRegistering    = "registering"
+	OwnQRISRegistered     = "registered"
+	OwnQRISContactSupport = "contact_support"
+)
+
+// OwnQRISAsk names the details a request still needs.
+type OwnQRISAsk struct {
+	// Village: send Details.RegionCode.
+	Village bool `json:"village"`
+	// Category: send Details.MerchantCategoryCode.
+	Category bool `json:"category"`
+	// TaxNumber: send Details.TaxNumber.
+	TaxNumber bool `json:"taxNumber"`
+	// TaxCardPhoto: upload a photo of the tax card in the dashboard first.
+	TaxCardPhoto bool `json:"taxCardPhoto"`
+}
+
+// OwnQRISDetails are the details a request sends, each only when Ask names it.
+type OwnQRISDetails struct {
+	RegionCode           string `json:"regionCode,omitempty"`
+	MerchantCategoryCode string `json:"merchantCategoryCode,omitempty"`
+	TaxNumber            string `json:"taxNumber,omitempty"`
+}
+
+// RequestOwnQRISParams is the body of OwnQRIS.Request.
+type RequestOwnQRISParams struct {
+	Details *OwnQRISDetails `json:"details,omitempty"`
+	// ConsentVersion is the notice version your business agreed to: the
+	// read's ConsentVersion.
+	ConsentVersion string `json:"consentVersion"`
+}
+
+// ClientConsent is your client's agreement to a notice, as your platform
+// recorded it when they agreed.
+type ClientConsent struct {
+	// AcceptedAt: within the last 30 days, not in the future.
+	AcceptedAt time.Time `json:"acceptedAt"`
+	// IP is the public address your client agreed from.
+	IP string `json:"ip"`
+	// TermsVersion is the notice version your client agreed to.
+	TermsVersion string `json:"termsVersion"`
+}
+
+// RequestSubBusinessOwnQRISParams is the body of OwnQRIS.RequestForSubBusiness.
+type RequestSubBusinessOwnQRISParams struct {
+	Details *OwnQRISDetails `json:"details,omitempty"`
+	Consent *ClientConsent  `json:"consent"`
+}

@@ -76,6 +76,9 @@ func TestTypesMatchTheContract(t *testing.T) {
 		{"merchant.payout.v1.CreatePayoutRequest", CreatePayoutParams{}},
 		{"merchant.balance.v1.CreateTestFundsRequest", CreateTestFundsParams{}},
 		{"type.v1.MoneyInput", MoneyInput{}},
+		{"merchant.business.v1.RequestOwnQrisRequest", RequestOwnQRISParams{}},
+		{"merchant.business.v1.OwnQrisDetails", OwnQRISDetails{}},
+		{"merchant.business.v1.SubBusinessClientConsent", ClientConsent{}},
 		// Responses: every field the API returns.
 		{"type.v1.Money", Money{}},
 		{"merchant.payment.v1.PaymentLink", PaymentLink{}},
@@ -98,6 +101,8 @@ func TestTypesMatchTheContract(t *testing.T) {
 		{"merchant.payout.v1.Fee", Fee{}},
 		{"merchant.payout.v1.Destination", Destination{}},
 		{"merchant.balance.v1.TestFunds", TestFunds{}},
+		{"merchant.business.v1.OwnQris", OwnQRIS{}},
+		{"merchant.business.v1.OwnQrisAsk", OwnQRISAsk{}},
 		{"merchant.payment.v1.PaymentEvent", Event{}},
 		{"Error", struct {
 			Type      string        `json:"type"`
@@ -132,17 +137,21 @@ func TestErrorDetailMatchesTheContract(t *testing.T) {
 func TestRoutesExistInTheContract(t *testing.T) {
 	paths := loadContract(t).Paths
 	routes := map[string]string{
-		"/api/merchant/v1/payment-links":             "get,post",
-		"/api/merchant/v1/payment-links/search":      "post",
-		"/api/merchant/v1/payment-links/{id}":        "get",
-		"/api/merchant/v1/payment-links/{id}/close":  "post",
-		"/api/merchant/v1/payment-links/{id}/reopen": "post",
-		"/api/merchant/v1/payment-links/{id}/cancel": "post",
-		"/api/merchant/v1/payments/{id}":             "get",
-		"/api/merchant/v1/payouts":                   "post",
-		"/api/merchant/v1/payouts/{id}":              "get",
-		"/api/merchant/v1/payouts/{id}/cancel":       "post",
-		"/api/merchant/v1/test-funds":                "post",
+		"/api/merchant/v1/payment-links":                                   "get,post",
+		"/api/merchant/v1/payment-links/search":                            "post",
+		"/api/merchant/v1/payment-links/{id}":                              "get",
+		"/api/merchant/v1/payment-links/{id}/close":                        "post",
+		"/api/merchant/v1/payment-links/{id}/reopen":                       "post",
+		"/api/merchant/v1/payment-links/{id}/cancel":                       "post",
+		"/api/merchant/v1/payments/{id}":                                   "get",
+		"/api/merchant/v1/payouts":                                         "post",
+		"/api/merchant/v1/payouts/{id}":                                    "get",
+		"/api/merchant/v1/payouts/{id}/cancel":                             "post",
+		"/api/merchant/v1/test-funds":                                      "post",
+		"/api/merchant/v1/own-qris":                                        "get",
+		"/api/merchant/v1/own-qris/request":                                "post",
+		"/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris":         "get",
+		"/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris/request": "post",
 	}
 	for p, methods := range routes {
 		ops, ok := paths[p]
