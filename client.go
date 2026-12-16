@@ -53,6 +53,8 @@ type Client struct {
 	Payouts *PayoutsService
 	// TestFunds credits test funds to the balance. Sandbox only.
 	TestFunds *TestFundsService
+	// OwnQRIS asks for a QRIS in the business's own name, or a client's.
+	OwnQRIS *OwnQRISService
 
 	mode Mode
 	t    *transport
@@ -145,6 +147,7 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 		Payments:     &PaymentsService{t: t},
 		Payouts:      &PayoutsService{t: t},
 		TestFunds:    &TestFundsService{t: t},
+		OwnQRIS:      &OwnQRISService{t: t},
 		mode:         mode,
 		t:            t,
 	}, nil

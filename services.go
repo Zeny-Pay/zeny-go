@@ -217,3 +217,50 @@ func first(opts []*RequestOptions) *RequestOptions {
 	}
 	return nil
 }
+
+// ---- Own QRIS ----
+
+// OwnQRISService asks for a QRIS registered in the business's own name. Staff
+// check every request before it goes on to the QRIS issuer, which decides.
+type OwnQRISService struct{ t *transport }
+
+func setOwnQRIS(o *OwnQRIS, r *Response) { o.LastResponse = r }
+
+// Retrieve reads where your business stands and which details to send.
+func (s *OwnQRISService) Retrieve(ctx context.Context) (*OwnQRIS, error) {
+	return call(ctx, s.t, request{method: http.MethodGet, path: "/own-qris"}, setOwnQRIS)
+}
+
+// Request asks for your business's own QRIS. Sending it twice changes
+// nothing, so it is safe to retry.
+func (s *OwnQRISService) Request(ctx context.Context, params *RequestOwnQRISParams) (*OwnQRIS, error) {
+	if params == nil || params.ConsentVersion == "" {
+		return nil, errors.New("zeny: request needs the ConsentVersion your business agreed to")
+	}
+	return call(ctx, s.t, request{method: http.MethodPost, path: "/own-qris/request", body: params}, setOwnQRIS)
+}
+
+// RetrieveForSubBusiness reads where your client sub-business (biz_…)
+// stands. Platforms only.
+func (s *OwnQRISService) RetrieveForSubBusiness(ctx context.Context, id string) (*OwnQRIS, error) {
+	p, err := path("biz_", "/sub-businesses/{id}/own-qris", id)
+	if err != nil {
+		return nil, err
+	}
+	return call(ctx, s.t, request{method: http.MethodGet, path: p}, setOwnQRIS)
+}
+
+// RequestForSubBusiness asks for your sub-business's own QRIS: a managed
+// client's with your client's own consent record (Consent), an owned
+// account's with the notice version you agreed to (ConsentVersion).
+// Platforms only.
+func (s *OwnQRISService) RequestForSubBusiness(ctx context.Context, id string, params *RequestSubBusinessOwnQRISParams) (*OwnQRIS, error) {
+	if params == nil || (params.Consent == nil && params.ConsentVersion == "") {
+		return nil, errors.New("zeny: request needs your client's Consent, or your ConsentVersion for an owned account")
+	}
+	p, err := path("biz_", "/sub-businesses/{id}/own-qris/request", id)
+	if err != nil {
+		return nil, err
+	}
+	return call(ctx, s.t, request{method: http.MethodPost, path: p, body: params}, setOwnQRIS)
+}
