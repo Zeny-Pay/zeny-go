@@ -10979,6 +10979,14 @@
             "maxLength": 100,
             "pattern": "^[^\\x00-\\x1F\\x7F]*$",
             "description": "Your own order number for the link, unique in the project: printable\ntext, at most 100 characters; omit it, or send \"\", for none. Every\npayment made through the link carries it as `paymentLinkReference`, so\nyou match the money to your order. Reusing one answers\n`409 duplicate_reference`, with the existing link's id in\n`error.details[0].id`. It never changes once the link is made."
+          },
+          "customFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/merchant.payment.v1.PaymentLinkCustomFieldInput"
+            },
+            "maxItems": 3,
+            "description": "Up to 3 questions the pay page asks every payer, in this order, besides\ntheir name, email and phone (\"Occupation\", \"Field of study\"). Answers\ncome back on the payment as `payer.customFields`. Never ask for an ID\nnumber, card or bank details, a password, health or religion: a label\nthat does answers `400 invalid_payment_link` on `customFields`.\nOmit it, or send `[]`, for none. They never change once the link is\nmade."
           }
         },
         "required": [
@@ -11826,14 +11834,65 @@
             "type": "string",
             "maxLength": 500,
             "description": "The note a supporter left on a support payment link, at most 500\ncharacters; \"\" for none. Read-only: it is ignored when you create a\npayment. It is personal data about your supporter: store and show it\nas you store the payer's name."
+          },
+          "customFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/merchant.payment.v1.PayerCustomField"
+            },
+            "maxItems": 3,
+            "description": "The payer's answers to the payment link's questions\n(`customFields`), in the link's order; a question left blank is not\nhere, and `[]` when none. Read-only: it is ignored when you create a\npayment. Personal data about your payer: store and show it as you store\nthe payer's name."
           }
         },
         "required": [
           "name",
           "email",
           "phone",
-          "message"
+          "message",
+          "customFields"
         ]
+      },
+      "merchant.payment.v1.PayerCustomField": {
+        "type": "object",
+        "description": "PayerCustomField is a payer's answer to one question of the payment link\nthey paid through.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The question's key, as on the link."
+          },
+          "label": {
+            "type": "string",
+            "description": "The question as the payer read it."
+          },
+          "value": {
+            "type": "string",
+            "description": "The payer's answer."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value"
+        ]
+      },
+      "merchant.payment.v1.PayerCustomFieldInput": {
+        "type": "object",
+        "description": "PayerCustomField is a payer's answer to one question of the payment link\nthey paid through.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The question's key, as on the link."
+          },
+          "label": {
+            "type": "string",
+            "description": "The question as the payer read it."
+          },
+          "value": {
+            "type": "string",
+            "description": "The payer's answer."
+          }
+        },
+        "additionalProperties": false
       },
       "merchant.payment.v1.PayerInput": {
         "type": "object",
@@ -11873,6 +11932,14 @@
             "type": "string",
             "maxLength": 500,
             "description": "The note a supporter left on a support payment link, at most 500\ncharacters; \"\" for none. Read-only: it is ignored when you create a\npayment. It is personal data about your supporter: store and show it\nas you store the payer's name."
+          },
+          "customFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/merchant.payment.v1.PayerCustomFieldInput"
+            },
+            "maxItems": 3,
+            "description": "The payer's answers to the payment link's questions\n(`customFields`), in the link's order; a question left blank is not\nhere, and `[]` when none. Read-only: it is ignored when you create a\npayment. Personal data about your payer: store and show it as you store\nthe payer's name."
           }
         },
         "additionalProperties": false
@@ -12524,6 +12591,13 @@
           "reference": {
             "type": "string",
             "description": "Your own order number for the link; \"\" when you gave none."
+          },
+          "customFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/merchant.payment.v1.PaymentLinkCustomField"
+            },
+            "description": "The questions the pay page asks every payer, in order; `[]` when none."
           }
         },
         "required": [
@@ -12548,8 +12622,104 @@
           "support",
           "source",
           "invoice",
-          "reference"
+          "reference",
+          "customFields"
         ]
+      },
+      "merchant.payment.v1.PaymentLinkCustomField": {
+        "type": "object",
+        "description": "PaymentLinkCustomField is one question a payment link asks every payer.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "description": "Names the question in the answers: a lowercase letter, then up to 39\nlowercase letters, digits or underscores, unique on the link."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The question as the payer reads it: 1 to 50 characters once the spaces\naround it are trimmed, no control characters, line breaks or hidden\ncharacters (bidi marks, zero width spaces, soft hyphens). A label asking for an ID, card or bank number, a password, PIN\nor OTP, religion or health is refused."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "numeric",
+                  "dropdown"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "text: one line, up to 255 characters. numeric: 1 to 20 digits.\ndropdown: one of `options`. A create takes only these three; a link\nread back always shows one of them (a kind added later reads as\n`text`, the way the pay page asks it)."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether a payer must answer: a session without an answer answers\n`400 invalid_payer` on `payer.customFields.<key>`."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "maxItems": 20,
+            "description": "A dropdown's choices, 1 to 20, each 1 to 100 characters (the label's\nrules) and named once case aside,\nin the order the page shows them; `[]` on any other type."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "type",
+          "required",
+          "options"
+        ]
+      },
+      "merchant.payment.v1.PaymentLinkCustomFieldInput": {
+        "type": "object",
+        "description": "PaymentLinkCustomField is one question a payment link asks every payer.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "description": "Names the question in the answers: a lowercase letter, then up to 39\nlowercase letters, digits or underscores, unique on the link."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "description": "The question as the payer reads it: 1 to 50 characters once the spaces\naround it are trimmed, no control characters, line breaks or hidden\ncharacters (bidi marks, zero width spaces, soft hyphens). A label asking for an ID, card or bank number, a password, PIN\nor OTP, religion or health is refused."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "numeric",
+              "dropdown"
+            ],
+            "description": "text: one line, up to 255 characters. numeric: 1 to 20 digits.\ndropdown: one of `options`. A create takes only these three; a link\nread back always shows one of them (a kind added later reads as\n`text`, the way the pay page asks it)."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether a payer must answer: a session without an answer answers\n`400 invalid_payer` on `payer.customFields.<key>`."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "maxItems": 20,
+            "description": "A dropdown's choices, 1 to 20, each 1 to 100 characters (the label's\nrules) and named once case aside,\nin the order the page shows them; `[]` on any other type."
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false
       },
       "merchant.payment.v1.PaymentLinkInvoice": {
         "type": "object",
