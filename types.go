@@ -77,6 +77,53 @@ type CreatePaymentLinkParams struct {
 	// Reference is your own order number, unique in the project (at most 100
 	// characters). Every payment through the link carries it.
 	Reference string `json:"reference,omitempty"`
+	// CustomFields are up to 3 questions the pay page asks every payer,
+	// besides name, email and phone; the answers come back on the payment
+	// as Payer.CustomFields. Never ask for an ID number, card or bank
+	// details, a password, health or religion: such a label is refused.
+	CustomFields []CustomFieldInput `json:"customFields,omitempty"`
+}
+
+// CustomFieldType is how a question is answered.
+type CustomFieldType string
+
+// Question types. A read may carry one this version does not know: treat it as text.
+const (
+	CustomFieldText     CustomFieldType = "text"     // up to 255 characters
+	CustomFieldNumeric  CustomFieldType = "numeric"  // 1 to 20 digits
+	CustomFieldDropdown CustomFieldType = "dropdown" // one of Options
+)
+
+// CustomFieldInput is one question as PaymentLinks.Create sends it.
+type CustomFieldInput struct {
+	// Key names the answer: a lowercase letter, then lowercase letters,
+	// digits or "_", at most 40, unique on the link.
+	Key string `json:"key,omitempty"`
+	// Label is the question as the payer reads it: 1 to 50 characters.
+	Label string `json:"label"`
+	// Type is text when empty.
+	Type CustomFieldType `json:"type,omitempty"`
+	// Required makes the payer answer before paying.
+	Required bool `json:"required,omitempty"`
+	// Options are a dropdown's 1 to 20 choices (at most 100 characters each); none for other types.
+	Options []string `json:"options,omitempty"`
+}
+
+// CustomField is one question a payment link asks.
+type CustomField struct {
+	Key      string          `json:"key"`
+	Label    string          `json:"label"`
+	Type     CustomFieldType `json:"type"`
+	Required bool            `json:"required"`
+	Options  []string        `json:"options"`
+}
+
+// PayerCustomField is a payer's answer to one of the link's questions, with
+// the label it was asked under.
+type PayerCustomField struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // CreatePaymentLinkSupport configures a support page.
@@ -116,6 +163,7 @@ type PaymentLink struct {
 	Source              string                  `json:"source"` // payment_link or subscription_invoice
 	Invoice             *PaymentLinkInvoice     `json:"invoice"`
 	Reference           string                  `json:"reference"`
+	CustomFields        []CustomField           `json:"customFields"` // the questions it asks; empty for none
 
 	LastResponse *Response `json:"-"`
 }
@@ -225,10 +273,11 @@ type Payment struct {
 
 // Payer holds the details a payer gave.
 type Payer struct {
-	Name    string `json:"name"`
-	Email   string `json:"email"`
-	Phone   string `json:"phone"`
-	Message string `json:"message"`
+	Name         string             `json:"name"`
+	Email        string             `json:"email"`
+	Phone        string             `json:"phone"`
+	Message      string             `json:"message"`
+	CustomFields []PayerCustomField `json:"customFields"` // answers to the link's questions, in its order
 }
 
 // PaymentAttempt is one try to collect a payment.
