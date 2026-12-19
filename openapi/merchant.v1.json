@@ -8467,7 +8467,7 @@
                 "type": "null"
               }
             ],
-            "description": "Paid money not in the available balance yet: `processing` plus the\nmoney whose settlement has finished and that becomes available at its\nrelease time (the earliest is `nextSettlementAt`)."
+            "description": "Paid money not in the available balance yet: `processing`, plus\n`awaitingFunds`, plus the money whose settlement has finished and that\nbecomes available at its release time (the earliest is\n`nextSettlementAt`)."
           },
           "reserved": {
             "anyOf": [
@@ -8486,7 +8486,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When the next part of `pending` becomes available: the earliest\nrelease time of money whose settlement has finished. Null while none\nhas one, including while all of `pending` is still `processing`."
+            "description": "When the next part of `pending` becomes available: the earliest\nrelease time of money whose settlement has finished. Null while none\nhas one, including while all of `pending` is still `processing` or\n`awaitingFunds`."
           },
           "crypto": {
             "type": "array",
@@ -8509,6 +8509,17 @@
           "pendingIsCeiling": {
             "type": "boolean",
             "description": "True while `pending` is the most that can become available rather\nthan a fixed amount: part of it is from payments charged in another\ncurrency, credited at the lower of the quoted exchange rate and the\nrate when the money is released."
+          },
+          "awaitingFunds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part of `pending` the payment channel has settled whose money is\nstill on its way to our bank (payments from abroad). It gets a release\ndate once the money arrives and cannot be withdrawn until then."
           }
         },
         "required": [
@@ -8519,7 +8530,8 @@
           "nextSettlementAt",
           "crypto",
           "processing",
-          "pendingIsCeiling"
+          "pendingIsCeiling",
+          "awaitingFunds"
         ]
       },
       "merchant.balance.v1.BalanceTransaction": {
@@ -9651,7 +9663,7 @@
           },
           "returnReason": {
             "type": "string",
-            "description": "Why our staff sent the request back: `tax_card_unreadable`,\n`tax_number_mismatch`, `village_wrong` or `category_wrong`. Empty unless\n`status` is `returned`. Accept a value you do not know yet."
+            "description": "Why the request came back to you (our staff's check, or the QRIS issuer\nrefusing that one detail): `tax_card_unreadable`,\n`tax_number_mismatch`, `village_wrong` or `category_wrong`. Empty unless\n`status` is `returned`. Accept a value you do not know yet."
           },
           "ask": {
             "anyOf": [
@@ -13047,6 +13059,7 @@
                 "type": "string",
                 "enum": [
                   "processing",
+                  "awaiting_funds",
                   "pending",
                   "settled"
                 ]
@@ -13055,7 +13068,7 @@
                 "type": "string"
               }
             ],
-            "description": "processing: the payment channel the payer used is still settling it, so\nit has no `dueAt` yet. pending: settled, waiting for `dueAt`. settled:\nin your available balance. An open dispute may hold the money past `dueAt`."
+            "description": "processing: the payment channel the payer used is still settling it, so\nit has no `dueAt` yet. awaiting_funds: the payment channel has settled\nit, and the money is on its way to our bank (a payment from abroad); it\ngets its `dueAt` once the money arrives, and cannot be withdrawn until\nthen. pending: settled, waiting for `dueAt`. settled: in your available balance. An open\ndispute may hold the money past `dueAt`."
           },
           "dueAt": {
             "type": [
@@ -13063,7 +13076,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When the money becomes available; `null` while `processing`."
+            "description": "When the money becomes available; `null` while `processing` or\n`awaiting_funds`."
           },
           "settledAt": {
             "type": [

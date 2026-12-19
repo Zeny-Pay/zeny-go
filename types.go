@@ -294,7 +294,11 @@ type Fee struct {
 	Amount *Money `json:"amount"`
 }
 
-// Settlement is when a payment's money reaches the balance.
+// Settlement is when a payment's money reaches the balance. Status is
+// processing (the payment channel is still settling it), awaiting_funds (the
+// channel settled it and the money is on its way to the bank; no DueAt yet,
+// not withdrawable), pending (waiting for DueAt) or settled; accept a value
+// you do not know yet.
 type Settlement struct {
 	Status    string     `json:"status"`
 	DueAt     *time.Time `json:"dueAt"`
