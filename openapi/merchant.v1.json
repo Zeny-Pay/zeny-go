@@ -10048,14 +10048,15 @@
                   "in_review",
                   "verified",
                   "rejected",
-                  "needs_changes"
+                  "needs_changes",
+                  "reverification_required"
                 ]
               },
               {
                 "type": "string"
               }
             ],
-            "description": "unverified (nothing in review or decided), in_review (the checks run\nor a reviewer will decide), verified, rejected (submit again) or\nneeds_changes (a reviewer asked for some documents again). The\nbusiness's `verificationStatus` says the same. Accept a value you do\nnot know yet."
+            "description": "unverified (nothing in review or decided), in_review (the checks run\nor a reviewer will decide), verified, rejected (submit again),\nneeds_changes (a reviewer asked for some documents again) or\nreverification_required (staff found the approved verification wrong:\nthe business is suspended until it sends the documents asked for and\na reviewer approves them). The business's `verificationStatus` says\nthe same. Accept a value you do not know yet."
           },
           "tier": {
             "anyOf": [
@@ -10116,6 +10117,14 @@
               }
             ],
             "description": "How much of what the verification asks for the business has given:\nof its draft when it has one, else of its approved verification, where\nonly what was asked for after the approval can be missing (support adds those). Null\notherwise, as while a verification is in review."
+          },
+          "reverificationDueAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "While staff have asked the business to verify again (it is suspended,\nand `status` is reverification_required until it sends the documents\nasked for, then in_review): the end of the 14 days it has to send\nthem. Once past, staff decide whether to close the business. Null\notherwise."
           }
         },
         "required": [
@@ -10125,7 +10134,8 @@
           "submission",
           "lastAttempt",
           "draft",
-          "completeness"
+          "completeness",
+          "reverificationDueAt"
         ]
       },
       "merchant.business.v1.SubBusinessVerificationCheck": {
@@ -10653,6 +10663,7 @@
                   "approved",
                   "rejected",
                   "needs_changes",
+                  "revoked",
                   "failed"
                 ]
               },
@@ -10660,7 +10671,7 @@
                 "type": "string"
               }
             ],
-            "description": "checking (the identity checks run), in_review (a reviewer decides),\napproved, rejected (by a reviewer, with `reviewerNote`), needs_changes\n(a reviewer asked for some documents again) or failed (before a\nreviewer saw it; `failure` says why). Accept a value you do not know\nyet."
+            "description": "checking (the identity checks run), in_review (a reviewer decides),\napproved, rejected (by a reviewer, with `reviewerNote`), needs_changes\n(a reviewer asked for some documents again), revoked (staff found the\napproval wrong and asked for the documents in `returned` again) or\nfailed (before a reviewer saw it; `failure` says why). Accept a value\nyou do not know yet."
           },
           "businessName": {
             "type": "string",
