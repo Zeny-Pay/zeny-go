@@ -23,7 +23,7 @@ import (
 )
 
 // Version is the SDK version, sent in the User-Agent.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // Mode is the environment a secret key belongs to.
 type Mode string
