@@ -23,7 +23,7 @@ import (
 )
 
 // Version is the SDK version, sent in the User-Agent.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // Mode is the environment a secret key belongs to.
 type Mode string
@@ -55,6 +55,8 @@ type Client struct {
 	TestFunds *TestFundsService
 	// OwnQRIS asks for a QRIS in the business's own name, or a client's.
 	OwnQRIS *OwnQRISService
+	// Balance reads the balance and its movements, yours or a sub-business's.
+	Balance *BalanceService
 
 	mode Mode
 	t    *transport
@@ -148,6 +150,7 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 		Payouts:      &PayoutsService{t: t},
 		TestFunds:    &TestFundsService{t: t},
 		OwnQRIS:      &OwnQRISService{t: t},
+		Balance:      &BalanceService{t: t},
 		mode:         mode,
 		t:            t,
 	}, nil

@@ -11,6 +11,10 @@
       "description": "The balance of your project and the movements of the money it can pay\nout: the same figures the dashboard shows for a business's default\nproject, read here for the key's own project.\n\nAuthenticate with `Authorization: Bearer sk_…`. The key needs both the\npayments read and the payouts read permission: the movements cover both."
     },
     {
+      "name": "SubBusinessBalanceService",
+      "description": "The balance of one of your sub-businesses and the movements of the money\nit can pay out: the same figures `GetBalance` answers, read for the\nsub-business's default project. Only a business we have switched on as a\nplatform may call these routes; any other key answers\n`403 platform_not_enabled`. A sub-business that is not yours, or an id\nthat is not a sub-business, answers `404 sub_business_not_found`.\n\nAuthenticate with `Authorization: Bearer sk_…` of your platform. The key\nneeds the sub-businesses read, payments read and payouts read\npermissions."
+    },
+    {
       "name": "TestFundsService",
       "description": "Sandbox test funds: money credited straight to your project's available\nbalance so you can try payouts without a pay-in first. The route exists\nonly in Sandbox, never Production: anywhere else it answers\n`404 route_not_found`.\n\nAuthenticate with `Authorization: Bearer sk_test_…`."
     },
@@ -3766,6 +3770,251 @@
         }
       }
     },
+    "/api/merchant/v1/sub-businesses/{subBusinessId}/balance": {
+      "get": {
+        "operationId": "SubBusinessBalanceService_GetSubBusinessBalance",
+        "tags": [
+          "SubBusinessBalanceService"
+        ],
+        "summary": "Get sub business balance",
+        "description": "Retrieves the sub-business's balance in IDR, as `GetBalance` does for\nyour own project. It changes nothing.",
+        "parameters": [
+          {
+            "name": "subBusinessId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^biz_[0-9a-f-]{36}$"
+            },
+            "description": "The sub-business's id (`biz_…`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.balance.v1.Balance"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.sub_businesses.read",
+            "project.payments.read",
+            "project.payouts.read"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 1200,
+          "windowSeconds": 60
+        }
+      }
+    },
+    "/api/merchant/v1/sub-businesses/{subBusinessId}/balance-transactions": {
+      "get": {
+        "operationId": "SubBusinessBalanceService_ListSubBusinessBalanceTransactions",
+        "tags": [
+          "SubBusinessBalanceService"
+        ],
+        "summary": "List sub business balance transactions",
+        "description": "Lists the movements of the sub-business's available money, newest\nfirst, a page at a time, as `ListBalanceTransactions` does for your own\nproject. A cursor is valid only with the sub-business and the filters of\nthe request that issued it.",
+        "parameters": [
+          {
+            "name": "subBusinessId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^biz_[0-9a-f-]{36}$"
+            },
+            "description": "The sub-business's id (`biz_…`)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "description": "Page size, at most 100; 0 or omitted means 20."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "The `nextCursor` of the previous page; omit it for the first page."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": ""
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "settlement",
+                    "payout",
+                    "reversal",
+                    "dispute_hold",
+                    "dispute_release",
+                    "dispute_loss",
+                    "transfer",
+                    "payment",
+                    "refund",
+                    "conversion",
+                    "test_funds",
+                    "topup",
+                    "adjustment"
+                  ]
+                }
+              ]
+            },
+            "description": "Only movements of this type (see `BalanceTransaction.type`). Omit it\nfor every type."
+          },
+          {
+            "name": "createdFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Only movements created at or after this RFC 3339 time."
+          },
+          {
+            "name": "createdTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Only movements created before this RFC 3339 time."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the list.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.balance.v1.ListBalanceTransactionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.sub_businesses.read",
+            "project.payments.read",
+            "project.payouts.read"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 600,
+          "windowSeconds": 60
+        }
+      }
+    },
     "/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris": {
       "get": {
         "operationId": "SubBusinessOwnQrisService_GetSubBusinessOwnQris",
@@ -4215,7 +4464,7 @@
                       "proof_of_address"
                     ],
                     "minLength": 1,
-                    "description": "What the document is. A person's: id_card (the KTP, or the passport's\nphoto page for a person declared by passport), selfie_with_id\n(holding it) or personal_tax_id. An Indonesian business's: deed,\ndeed_amendment, legal_approval, business_license, company_tax_id,\nbank_account_proof, power_of_attorney. A business registered abroad's:\nincorporation_certificate, constitution, register_of_officers,\nproof_of_address (last 3 months), bank_account_proof, company_tax_id,\npower_of_attorney. Every business's business_photo (a photo of where\nit works: its storefront, workspace, or where an online seller packs\nits goods). The draft's requirements list which apply."
+                    "description": "What the document is. A person's: id_card (the KTP, or the passport's\nphoto page for a person declared by passport), selfie_with_id (the\nperson's face: a plain selfie, one holding the ID, or one holding a\nnote that says \"KYC\" and the name of the payment service this\nverification is sent to, never a platform's own name) or\npersonal_tax_id. An Indonesian business's: deed, deed_amendment,\nlegal_approval, business_license, company_tax_id, bank_account_proof,\npower_of_attorney. A business registered abroad's:\nincorporation_certificate, constitution, register_of_officers,\nproof_of_address (last 3 months), bank_account_proof, company_tax_id,\npower_of_attorney. Every business's business_photo (a photo of where\nit works: its storefront, workspace, or where an online seller packs\nits goods). The draft's requirements list which apply."
                   },
                   "personId": {
                     "type": "string",
@@ -10048,14 +10297,15 @@
                   "in_review",
                   "verified",
                   "rejected",
-                  "needs_changes"
+                  "needs_changes",
+                  "reverification_required"
                 ]
               },
               {
                 "type": "string"
               }
             ],
-            "description": "unverified (nothing in review or decided), in_review (the checks run\nor a reviewer will decide), verified, rejected (submit again) or\nneeds_changes (a reviewer asked for some documents again). The\nbusiness's `verificationStatus` says the same. Accept a value you do\nnot know yet."
+            "description": "unverified (nothing in review or decided), in_review (the checks run\nor a reviewer will decide), verified, rejected (submit again),\nneeds_changes (a reviewer asked for some documents again) or\nreverification_required (staff found the approved verification wrong:\nthe business is suspended until it sends the documents asked for and\na reviewer approves them). The business's `verificationStatus` says\nthe same. Accept a value you do not know yet."
           },
           "tier": {
             "anyOf": [
@@ -10116,6 +10366,14 @@
               }
             ],
             "description": "How much of what the verification asks for the business has given:\nof its draft when it has one, else of its approved verification, where\nonly what was asked for after the approval can be missing (support adds those). Null\notherwise, as while a verification is in review."
+          },
+          "reverificationDueAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "While staff have asked the business to verify again (it is suspended,\nand `status` is reverification_required until it sends the documents\nasked for, then in_review): the end of the 14 days it has to send\nthem. Once past, staff decide whether to close the business. Null\notherwise."
           }
         },
         "required": [
@@ -10125,7 +10383,8 @@
           "submission",
           "lastAttempt",
           "draft",
-          "completeness"
+          "completeness",
+          "reverificationDueAt"
         ]
       },
       "merchant.business.v1.SubBusinessVerificationCheck": {
@@ -10653,6 +10912,7 @@
                   "approved",
                   "rejected",
                   "needs_changes",
+                  "revoked",
                   "failed"
                 ]
               },
@@ -10660,7 +10920,7 @@
                 "type": "string"
               }
             ],
-            "description": "checking (the identity checks run), in_review (a reviewer decides),\napproved, rejected (by a reviewer, with `reviewerNote`), needs_changes\n(a reviewer asked for some documents again) or failed (before a\nreviewer saw it; `failure` says why). Accept a value you do not know\nyet."
+            "description": "checking (the identity checks run), in_review (a reviewer decides),\napproved, rejected (by a reviewer, with `reviewerNote`), needs_changes\n(a reviewer asked for some documents again), revoked (staff found the\napproval wrong and asked for the documents in `returned` again) or\nfailed (before a reviewer saw it; `failure` says why). Accept a value\nyou do not know yet."
           },
           "businessName": {
             "type": "string",

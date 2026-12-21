@@ -106,6 +106,10 @@ func TestTypesMatchTheContract(t *testing.T) {
 		{"merchant.balance.v1.TestFunds", TestFunds{}},
 		{"merchant.business.v1.OwnQris", OwnQRIS{}},
 		{"merchant.business.v1.OwnQrisAsk", OwnQRISAsk{}},
+		{"merchant.balance.v1.Balance", Balance{}},
+		{"merchant.balance.v1.CryptoBalance", CryptoBalance{}},
+		{"merchant.balance.v1.BalanceTransaction", BalanceTransaction{}},
+		{"merchant.balance.v1.ListBalanceTransactionsResponse", BalanceTransactionList{}},
 		{"merchant.payment.v1.PaymentEvent", Event{}},
 		{"Error", struct {
 			Type      string        `json:"type"`
@@ -140,21 +144,25 @@ func TestErrorDetailMatchesTheContract(t *testing.T) {
 func TestRoutesExistInTheContract(t *testing.T) {
 	paths := loadContract(t).Paths
 	routes := map[string]string{
-		"/api/merchant/v1/payment-links":                                   "get,post",
-		"/api/merchant/v1/payment-links/search":                            "post",
-		"/api/merchant/v1/payment-links/{id}":                              "get",
-		"/api/merchant/v1/payment-links/{id}/close":                        "post",
-		"/api/merchant/v1/payment-links/{id}/reopen":                       "post",
-		"/api/merchant/v1/payment-links/{id}/cancel":                       "post",
-		"/api/merchant/v1/payments/{id}":                                   "get",
-		"/api/merchant/v1/payouts":                                         "post",
-		"/api/merchant/v1/payouts/{id}":                                    "get",
-		"/api/merchant/v1/payouts/{id}/cancel":                             "post",
-		"/api/merchant/v1/test-funds":                                      "post",
-		"/api/merchant/v1/own-qris":                                        "get",
-		"/api/merchant/v1/own-qris/request":                                "post",
-		"/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris":         "get",
-		"/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris/request": "post",
+		"/api/merchant/v1/payment-links":                                       "get,post",
+		"/api/merchant/v1/payment-links/search":                                "post",
+		"/api/merchant/v1/payment-links/{id}":                                  "get",
+		"/api/merchant/v1/payment-links/{id}/close":                            "post",
+		"/api/merchant/v1/payment-links/{id}/reopen":                           "post",
+		"/api/merchant/v1/payment-links/{id}/cancel":                           "post",
+		"/api/merchant/v1/payments/{id}":                                       "get",
+		"/api/merchant/v1/payouts":                                             "post",
+		"/api/merchant/v1/payouts/{id}":                                        "get",
+		"/api/merchant/v1/payouts/{id}/cancel":                                 "post",
+		"/api/merchant/v1/test-funds":                                          "post",
+		"/api/merchant/v1/own-qris":                                            "get",
+		"/api/merchant/v1/own-qris/request":                                    "post",
+		"/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris":             "get",
+		"/api/merchant/v1/sub-businesses/{subBusinessId}/own-qris/request":     "post",
+		"/api/merchant/v1/balance":                                             "get",
+		"/api/merchant/v1/balance-transactions":                                "get",
+		"/api/merchant/v1/sub-businesses/{subBusinessId}/balance":              "get",
+		"/api/merchant/v1/sub-businesses/{subBusinessId}/balance-transactions": "get",
 	}
 	for p, methods := range routes {
 		ops, ok := paths[p]
@@ -171,25 +179,71 @@ func TestRoutesExistInTheContract(t *testing.T) {
 }
 
 func TestListParamsMatchTheContract(t *testing.T) {
+	c := loadContract(t)
+	txns := "createdFrom,createdTo,cursor,limit,type" // ListBalanceTransactionsParams
+	for route, got := range map[string]string{
+		"/api/merchant/v1/payment-links":                                       "createdFrom,createdTo,cursor,limit,source,status", // ListPaymentLinksParams
+		"/api/merchant/v1/balance-transactions":                                txns,
+		"/api/merchant/v1/sub-businesses/{subBusinessId}/balance-transactions": txns,
+	} {
+		var op struct {
+			Parameters []struct {
+				Name string `json:"name"`
+				In   string `json:"in"`
+			} `json:"parameters"`
+		}
+		if err := json.Unmarshal(c.Paths[route]["get"], &op); err != nil {
+			t.Fatal(route, err)
+		}
+		var want []string
+		for _, p := range op.Parameters {
+			if p.In == "query" {
+				want = append(want, p.Name)
+			}
+		}
+		sort.Strings(want)
+		if strings.Join(want, ",") != got {
+			t.Errorf("%s query params differ\ncontract: %v\nsdk:      %v", route, want, got)
+		}
+	}
+}
+
+func TestBalanceTransactionTypesMatchTheContract(t *testing.T) {
 	var op struct {
 		Parameters []struct {
-			Name string `json:"name"`
-			In   string `json:"in"`
+			Name   string `json:"name"`
+			Schema struct {
+				AnyOf []struct {
+					Enum []string `json:"enum"`
+				} `json:"anyOf"`
+			} `json:"schema"`
 		} `json:"parameters"`
 	}
-	if err := json.Unmarshal(loadContract(t).Paths["/api/merchant/v1/payment-links"]["get"], &op); err != nil {
+	if err := json.Unmarshal(loadContract(t).Paths["/api/merchant/v1/balance-transactions"]["get"], &op); err != nil {
 		t.Fatal(err)
 	}
 	var want []string
 	for _, p := range op.Parameters {
-		if p.In == "query" {
-			want = append(want, p.Name)
+		if p.Name == "type" {
+			for _, a := range p.Schema.AnyOf {
+				want = append(want, a.Enum...)
+			}
 		}
 	}
 	sort.Strings(want)
-	got := []string{"createdFrom", "createdTo", "cursor", "limit", "source", "status"} // ListPaymentLinksParams
-	if strings.Join(want, ",") != strings.Join(got, ",") {
-		t.Fatalf("list query params differ\ncontract: %v\nsdk:      %v", want, got)
+	sdk := []string{}
+	for _, v := range []BalanceTransactionType{
+		BalanceTransactionSettlement, BalanceTransactionPayout, BalanceTransactionReversal,
+		BalanceTransactionDisputeHold, BalanceTransactionDisputeRelease, BalanceTransactionDisputeLoss,
+		BalanceTransactionTransfer, BalanceTransactionPayment, BalanceTransactionRefund,
+		BalanceTransactionConversion, BalanceTransactionTestFunds, BalanceTransactionTopup,
+		BalanceTransactionAdjustment,
+	} {
+		sdk = append(sdk, string(v))
+	}
+	sort.Strings(sdk)
+	if strings.Join(want, ",") != strings.Join(sdk, ",") {
+		t.Fatalf("balance transaction types differ\ncontract: %v\nsdk:      %v", want, sdk)
 	}
 }
 
