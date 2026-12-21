@@ -264,3 +264,105 @@ func (s *OwnQRISService) RequestForSubBusiness(ctx context.Context, id string, p
 	}
 	return call(ctx, s.t, request{method: http.MethodPost, path: p, body: params}, setOwnQRIS)
 }
+
+// ---- Balance ----
+
+// BalanceService reads the balance and the movements of its available money.
+type BalanceService struct{ t *transport }
+
+func setBalance(b *Balance, r *Response)                     { b.LastResponse = r }
+func setTransactions(l *BalanceTransactionList, r *Response) { l.LastResponse = r }
+
+// Retrieve reads your business's balance.
+func (s *BalanceService) Retrieve(ctx context.Context) (*Balance, error) {
+	return call(ctx, s.t, request{method: http.MethodGet, path: "/balance"}, setBalance)
+}
+
+// ListTransactions reads one page of your balance's movements, newest
+// first. params may be nil.
+func (s *BalanceService) ListTransactions(ctx context.Context, params *ListBalanceTransactionsParams) (*BalanceTransactionList, error) {
+	return s.list(ctx, "/balance-transactions", params)
+}
+
+// AllTransactions walks every page of ListTransactions, like PaymentLinks.All.
+func (s *BalanceService) AllTransactions(ctx context.Context, params *ListBalanceTransactionsParams) iter.Seq2[*BalanceTransaction, error] {
+	return s.all(ctx, "/balance-transactions", params)
+}
+
+// RetrieveForSubBusiness reads your sub-business's (biz_…) balance.
+// Platforms only.
+func (s *BalanceService) RetrieveForSubBusiness(ctx context.Context, id string) (*Balance, error) {
+	p, err := path("biz_", "/sub-businesses/{id}/balance", id)
+	if err != nil {
+		return nil, err
+	}
+	return call(ctx, s.t, request{method: http.MethodGet, path: p}, setBalance)
+}
+
+// ListTransactionsForSubBusiness reads one page of your sub-business's
+// (biz_…) balance movements, newest first. params may be nil. Platforms only.
+func (s *BalanceService) ListTransactionsForSubBusiness(ctx context.Context, id string, params *ListBalanceTransactionsParams) (*BalanceTransactionList, error) {
+	p, err := path("biz_", "/sub-businesses/{id}/balance-transactions", id)
+	if err != nil {
+		return nil, err
+	}
+	return s.list(ctx, p, params)
+}
+
+// AllTransactionsForSubBusiness walks every page of
+// ListTransactionsForSubBusiness. Platforms only.
+func (s *BalanceService) AllTransactionsForSubBusiness(ctx context.Context, id string, params *ListBalanceTransactionsParams) iter.Seq2[*BalanceTransaction, error] {
+	p, err := path("biz_", "/sub-businesses/{id}/balance-transactions", id)
+	if err != nil {
+		return func(yield func(*BalanceTransaction, error) bool) { yield(nil, err) }
+	}
+	return s.all(ctx, p, params)
+}
+
+func (s *BalanceService) list(ctx context.Context, p string, params *ListBalanceTransactionsParams) (*BalanceTransactionList, error) {
+	q := url.Values{}
+	if params != nil {
+		set := func(k, v string) {
+			if v != "" {
+				q.Set(k, v)
+			}
+		}
+		set("type", string(params.Type))
+		set("createdFrom", params.CreatedFrom)
+		set("createdTo", params.CreatedTo)
+		if params.Limit > 0 {
+			q.Set("limit", strconv.Itoa(params.Limit))
+		}
+		set("cursor", params.Cursor)
+	}
+	return call(ctx, s.t, request{method: http.MethodGet, path: p, query: q}, setTransactions)
+}
+
+func (s *BalanceService) all(ctx context.Context, p string, params *ListBalanceTransactionsParams) iter.Seq2[*BalanceTransaction, error] {
+	return func(yield func(*BalanceTransaction, error) bool) {
+		lp := ListBalanceTransactionsParams{}
+		if params != nil {
+			lp = *params
+		}
+		for {
+			page, err := s.list(ctx, p, &lp)
+			if err != nil {
+				yield(nil, err)
+				return
+			}
+			for _, tx := range page.Data {
+				if !yield(tx, nil) {
+					return
+				}
+			}
+			if !page.HasMore || page.NextCursor == "" {
+				return
+			}
+			if page.NextCursor == lp.Cursor {
+				yield(nil, &Error{Type: "api_error", Code: "unexpected_response", Message: "The Zeny API returned the same page cursor twice."})
+				return
+			}
+			lp.Cursor = page.NextCursor
+		}
+	}
+}

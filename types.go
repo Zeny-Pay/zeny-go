@@ -590,3 +590,94 @@ type RequestSubBusinessOwnQRISParams struct {
 	// ConsentVersion is the notice version you agreed to, for an owned account.
 	ConsentVersion string `json:"consentVersion,omitempty"`
 }
+
+// ---- Balance ----
+
+// Balance is a business's money in IDR, each part as Zeny's ledger holds it.
+type Balance struct {
+	Object string `json:"object"`
+	// Available is what you may pay out now. A requested payout has already left it.
+	Available *Money `json:"available"`
+	// Pending is paid money not available yet: Processing, plus
+	// AwaitingFunds, plus settled money waiting for its release time (the
+	// earliest is NextSettlementAt).
+	Pending *Money `json:"pending"`
+	// Processing is the part of Pending whose settlement by the payment
+	// channel is still in progress; it has no release date yet.
+	Processing *Money `json:"processing"`
+	// AwaitingFunds is the part of Pending the channel has settled whose
+	// money is still on its way to the bank (payments from abroad).
+	AwaitingFunds *Money `json:"awaitingFunds"`
+	// Reserved is what requested payouts hold until they are sent or released.
+	Reserved *Money `json:"reserved"`
+	// NextSettlementAt is when the next part of Pending becomes available;
+	// nil while no part has a release time yet.
+	NextSettlementAt *time.Time `json:"nextSettlementAt"`
+	// PendingIsCeiling is true while Pending is the most that can become
+	// available rather than a fixed amount (payments in another currency).
+	PendingIsCeiling bool `json:"pendingIsCeiling"`
+	// Crypto holds one balance per coin, each in its coin. Empty when none.
+	Crypto []*CryptoBalance `json:"crypto"`
+
+	LastResponse *Response `json:"-"`
+}
+
+// CryptoBalance is the balance in one coin.
+type CryptoBalance struct {
+	Available *Money `json:"available"` // may be converted now
+	Reserved  *Money `json:"reserved"`  // held by conversions in progress
+}
+
+// BalanceTransactionType is what moved the money. The API may add more:
+// show one you do not know as a plain movement.
+type BalanceTransactionType string
+
+const (
+	BalanceTransactionSettlement     BalanceTransactionType = "settlement"
+	BalanceTransactionPayout         BalanceTransactionType = "payout"
+	BalanceTransactionReversal       BalanceTransactionType = "reversal"
+	BalanceTransactionDisputeHold    BalanceTransactionType = "dispute_hold"
+	BalanceTransactionDisputeRelease BalanceTransactionType = "dispute_release"
+	BalanceTransactionDisputeLoss    BalanceTransactionType = "dispute_loss"
+	BalanceTransactionTransfer       BalanceTransactionType = "transfer"
+	BalanceTransactionPayment        BalanceTransactionType = "payment"
+	BalanceTransactionRefund         BalanceTransactionType = "refund"
+	BalanceTransactionConversion     BalanceTransactionType = "conversion"
+	BalanceTransactionTestFunds      BalanceTransactionType = "test_funds"
+	BalanceTransactionTopup          BalanceTransactionType = "topup"
+	BalanceTransactionAdjustment     BalanceTransactionType = "adjustment"
+)
+
+// BalanceTransaction is one movement of the available balance.
+type BalanceTransaction struct {
+	ID     string                 `json:"id"` // txn_…
+	Object string                 `json:"object"`
+	Type   BalanceTransactionType `json:"type"`
+	// Amount is signed: positive in, negative out.
+	Amount *Money `json:"amount"`
+	// BalanceAfter is the available balance this movement left.
+	BalanceAfter *Money `json:"balanceAfter"`
+	// SourceID is the object behind the movement (po_…, dsp_…, stl_…), or "".
+	SourceID    string     `json:"sourceId"`
+	Description string     `json:"description"`
+	CreatedAt   *time.Time `json:"createdAt"`
+}
+
+// BalanceTransactionList is one page of balance transactions, newest first.
+type BalanceTransactionList struct {
+	Object     string                `json:"object"`
+	Data       []*BalanceTransaction `json:"data"`
+	HasMore    bool                  `json:"hasMore"`
+	NextCursor string                `json:"nextCursor"`
+
+	LastResponse *Response `json:"-"`
+}
+
+// ListBalanceTransactionsParams filters Balance.ListTransactions. Every field is optional.
+type ListBalanceTransactionsParams struct {
+	Type        BalanceTransactionType // one type only; empty for every type
+	CreatedFrom string                 // RFC 3339 time, inclusive
+	CreatedTo   string                 // RFC 3339 time, exclusive
+	Limit       int                    // page size, at most 100; 0 means 20
+	Cursor      string                 // NextCursor of the previous page
+}
