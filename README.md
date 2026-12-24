@@ -105,6 +105,8 @@ Options: `zeny.WithMaxRetries(n)`, `zeny.WithTimeout(d)` (per attempt; the conte
 
 Amounts are decimal strings with their currency (`zeny.Money{Value: "150000.00", Currency: "IDR"}`), never floats. Compare them as decimals, not as strings: `"150000"` and `"150000.00"` are the same amount.
 
+Price a link in `USD`, `MYR` or `SGD` with `&zeny.MoneyInput{Value: "42.99", Currency: "USD"}`: the payer's card is charged exactly that price, only the card is offered, and you receive rupiah, which follows the exchange rate, less the cost of converting it. The link reads back in its own currency; its payments' `Amount`, `Fees` and `Net` stay in IDR. A currency none of your payment methods can charge is refused with `currency_not_supported`.
+
 ## Development
 
 ```sh
