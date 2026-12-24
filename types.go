@@ -51,8 +51,9 @@ const (
 type CreatePaymentLinkParams struct {
 	// Name is what the payer sees the link is for: 1 to 120 characters.
 	Name string `json:"name"`
-	// Amount is what every payer pays: positive IDR, at most 2 decimals.
-	// Nil lets the payer enter the amount.
+	// Amount is what every payer pays: positive, at most 2 decimals, in IDR,
+	// or in USD, MYR or SGD for a link paid by card, which is charged exactly
+	// that while you receive rupiah. Nil lets the payer enter the amount, in IDR.
 	Amount *MoneyInput `json:"amount,omitempty"`
 	// Instruments limits what the payer may choose ("BCA", "QRIS", "GOPAY").
 	// Empty offers every instrument the project has.
