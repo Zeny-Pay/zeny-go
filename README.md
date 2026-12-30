@@ -71,7 +71,6 @@ A full program is in [`examples/webhook`](examples/webhook/main.go).
 - `Payments`: `Retrieve`
 - `Payouts`: `Create`, `Retrieve`, `Cancel` (every payout is approved by a second person at Zeny before it is sent)
 - `TestFunds`: `Create` (Sandbox only)
-- `OwnQRIS`: `Retrieve` and `Request` for your own business; `RetrieveForSubBusiness` and `RequestForSubBusiness` for a platform's sub-business: a managed client with the client's own consent record (`Consent`), an owned account (your own outlet, asking on your verification) with your `ConsentVersion`. Read first: `Ask` names the details to send, and `ConsentVersion` is the notice to agree to. Our staff check every request before it goes on.
 - `Balance`: `Retrieve`, `ListTransactions` and `AllTransactions` (an iterator over every page) for your own business; `RetrieveForSubBusiness`, `ListTransactionsForSubBusiness` and `AllTransactionsForSubBusiness` for a platform's sub-business (`biz_…`). `Pending` is paid money not available yet: `Processing` (the channel's settlement still running), `AwaitingFunds` (settled, money still on its way to the bank) and settled money waiting for `NextSettlementAt`.
 - `ConstructEvent`, with `Event.Payment()`, `Event.Payout()`, `Event.PaymentAttempt()` and `Event.Dispute()` to decode the object
 
