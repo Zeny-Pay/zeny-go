@@ -83,6 +83,25 @@ type CreatePaymentLinkParams struct {
 	// as Payer.CustomFields. Never ask for an ID number, card or bank
 	// details, a password, health or religion: such a label is refused.
 	CustomFields []CustomFieldInput `json:"customFields,omitempty"`
+	// Items are the products the link sells, at most 100. The link's amount
+	// is then their total: leave Amount nil, or send the total you expect.
+	Items []PaymentLinkItemInput `json:"items,omitempty"`
+}
+
+// PaymentLinkItemInput is one product of yours to put on a new link and how
+// many, 1 to 999.
+type PaymentLinkItemInput struct {
+	ProductID string `json:"productId"` // prd_…, from the dashboard's Products page
+	Quantity  int    `json:"quantity"`
+}
+
+// PaymentLinkItem is one product a link sells, at the name and price it had
+// when the link was made.
+type PaymentLinkItem struct {
+	Name      string `json:"name"`
+	Quantity  int    `json:"quantity"`
+	UnitPrice *Money `json:"unitPrice"`
+	Amount    *Money `json:"amount"` // UnitPrice times Quantity
 }
 
 // CustomFieldType is how a question is answered.
@@ -165,6 +184,7 @@ type PaymentLink struct {
 	Invoice             *PaymentLinkInvoice     `json:"invoice"`
 	Reference           string                  `json:"reference"`
 	CustomFields        []CustomField           `json:"customFields"` // the questions it asks; empty for none
+	Items               []PaymentLinkItem       `json:"items"`        // its products; always empty in a list, so Retrieve the link to read them
 
 	LastResponse *Response `json:"-"`
 }
@@ -330,6 +350,11 @@ type NextAction struct {
 	OpenApp *struct {
 		URL string `json:"url"`
 	} `json:"openApp"`
+	// DisplayPaymentCode is a code the payer shows at a store's till.
+	DisplayPaymentCode *struct {
+		Store string `json:"store"` // ALFAMART or INDOMARET; accept others
+		Code  string `json:"code"`
+	} `json:"displayPaymentCode"`
 }
 
 // Failure says why something failed.
@@ -395,7 +420,7 @@ type CreatePayoutParams struct {
 	Description string `json:"description,omitempty"`
 }
 
-// Payout is money paid out of the balance to a bank account or e-wallet.
+// Payout is money paid out of the disbursement balance to a bank account or e-wallet.
 type Payout struct {
 	ID          string       `json:"id"`
 	Object      string       `json:"object"`
@@ -431,6 +456,42 @@ type Destination struct {
 }
 
 // ---- Test funds ----
+
+// CreateDisbursementFundingParams is the body of DisbursementFundings.Create.
+type CreateDisbursementFundingParams struct {
+	// Amount is what must arrive in the disbursement balance, in IDR.
+	Amount *MoneyInput `json:"amount"`
+	// ExpectedTotal is the quote's Total. A fee that changed since is
+	// refused, never charged.
+	ExpectedTotal *MoneyInput `json:"expectedTotal"`
+}
+
+// DisbursementFundingQuote is what moving an amount to the disbursement
+// balance costs now.
+type DisbursementFundingQuote struct {
+	Object string `json:"object"`
+	Amount *Money `json:"amount"` // what arrives in the disbursement balance
+	Fee    *Money `json:"fee"`    // tax included; the same as a withdrawal's
+	Total  *Money `json:"total"`  // Amount plus Fee; send it back as ExpectedTotal
+	// Available is the available balance now, and Covered whether it covers Total.
+	Available *Money `json:"available"`
+	Covered   bool   `json:"covered"`
+
+	LastResponse *Response `json:"-"`
+}
+
+// DisbursementFunding is a booked move from the available balance to the
+// disbursement balance.
+type DisbursementFunding struct {
+	Object    string     `json:"object"`
+	ID        string     `json:"id"` // bmv_…
+	Amount    *Money     `json:"amount"`
+	Fee       *Money     `json:"fee"`
+	Total     *Money     `json:"total"` // what left the available balance
+	CreatedAt *time.Time `json:"createdAt"`
+
+	LastResponse *Response `json:"-"`
+}
 
 // CreateTestFundsParams is the body of TestFunds.Create.
 type CreateTestFundsParams struct {
@@ -519,8 +580,12 @@ func decodeObject[T any](e *Event) (*T, error) {
 // Balance is a business's money in IDR, each part as Zeny's ledger holds it.
 type Balance struct {
 	Object string `json:"object"`
-	// Available is what you may pay out now. A requested payout has already left it.
+	// Available is the money from your payments that you may withdraw, or
+	// move to Disbursement, now.
 	Available *Money `json:"available"`
+	// Disbursement is what payouts are paid from. A requested payout has
+	// already left it.
+	Disbursement *Money `json:"disbursement"`
 	// Pending is paid money not available yet: Processing, plus
 	// AwaitingFunds, plus settled money waiting for its release time (the
 	// earliest is NextSettlementAt).
@@ -571,15 +636,27 @@ const (
 	BalanceTransactionAdjustment     BalanceTransactionType = "adjustment"
 )
 
-// BalanceTransaction is one movement of the available balance.
+// BalanceName picks which balance's movements are listed.
+type BalanceName string
+
+// The balances that list their movements.
+const (
+	BalanceAvailable    BalanceName = "available"
+	BalanceDisbursement BalanceName = "disbursement"
+)
+
+// BalanceTransaction is one movement of the available or the disbursement balance.
 type BalanceTransaction struct {
 	ID     string                 `json:"id"` // txn_…
 	Object string                 `json:"object"`
 	Type   BalanceTransactionType `json:"type"`
 	// Amount is signed: positive in, negative out.
 	Amount *Money `json:"amount"`
-	// BalanceAfter is the available balance this movement left.
+	// BalanceAfter is what this movement left in the balance listed.
 	BalanceAfter *Money `json:"balanceAfter"`
+	// Fee is the fee inside Amount of a move to the disbursement balance; nil
+	// for any other movement.
+	Fee *Money `json:"fee"`
 	// SourceID is the object behind the movement (po_…, dsp_…, stl_…), or "".
 	SourceID    string     `json:"sourceId"`
 	Description string     `json:"description"`
@@ -598,6 +675,7 @@ type BalanceTransactionList struct {
 
 // ListBalanceTransactionsParams filters Balance.ListTransactions. Every field is optional.
 type ListBalanceTransactionsParams struct {
+	Balance     BalanceName            // empty means BalanceAvailable
 	Type        BalanceTransactionType // one type only; empty for every type
 	CreatedFrom string                 // RFC 3339 time, inclusive
 	CreatedTo   string                 // RFC 3339 time, exclusive
