@@ -75,6 +75,8 @@ func TestTypesMatchTheContract(t *testing.T) {
 		{"merchant.payment.v1.PaymentLinkCustomFieldInput", CustomFieldInput{}},
 		{"merchant.payment.v1.SearchPaymentLinksRequest", SearchPaymentLinksParams{}},
 		{"merchant.payout.v1.CreatePayoutRequest", CreatePayoutParams{}},
+		{"merchant.payment.v1.CreatePaymentLinkItem", PaymentLinkItemInput{}},
+		{"merchant.payout.v1.CreateDisbursementFundingRequest", CreateDisbursementFundingParams{}},
 		{"merchant.balance.v1.CreateTestFundsRequest", CreateTestFundsParams{}},
 		{"type.v1.MoneyInput", MoneyInput{}},
 		// Responses: every field the API returns.
@@ -97,6 +99,9 @@ func TestTypesMatchTheContract(t *testing.T) {
 		{"merchant.payment.v1.Settlement", Settlement{}},
 		{"merchant.payment.v1.DisputeSummary", DisputeSummary{}},
 		{"merchant.payment.v1.Dispute", Dispute{}},
+		{"merchant.payment.v1.PaymentLinkItem", PaymentLinkItem{}},
+		{"merchant.payout.v1.DisbursementFundingQuote", DisbursementFundingQuote{}},
+		{"merchant.payout.v1.DisbursementFunding", DisbursementFunding{}},
 		{"merchant.payout.v1.Payout", Payout{}},
 		{"merchant.payout.v1.Fee", Fee{}},
 		{"merchant.payout.v1.Destination", Destination{}},
@@ -149,6 +154,8 @@ func TestRoutesExistInTheContract(t *testing.T) {
 		"/api/merchant/v1/payouts":                                             "post",
 		"/api/merchant/v1/payouts/{id}":                                        "get",
 		"/api/merchant/v1/payouts/{id}/cancel":                                 "post",
+		"/api/merchant/v1/disbursement-fundings":                               "post",
+		"/api/merchant/v1/disbursement-fundings/quote":                         "get",
 		"/api/merchant/v1/test-funds":                                          "post",
 		"/api/merchant/v1/balance":                                             "get",
 		"/api/merchant/v1/balance-transactions":                                "get",
@@ -171,7 +178,7 @@ func TestRoutesExistInTheContract(t *testing.T) {
 
 func TestListParamsMatchTheContract(t *testing.T) {
 	c := loadContract(t)
-	txns := "createdFrom,createdTo,cursor,limit,type" // ListBalanceTransactionsParams
+	txns := "balance,createdFrom,createdTo,cursor,limit,type" // ListBalanceTransactionsParams
 	for route, got := range map[string]string{
 		"/api/merchant/v1/payment-links":                                       "createdFrom,createdTo,cursor,limit,source,status", // ListPaymentLinksParams
 		"/api/merchant/v1/balance-transactions":                                txns,

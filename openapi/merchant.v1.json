@@ -35,6 +35,14 @@
       "description": "Subscriptions bill a customer on a plan's schedule. We cut an invoice at\nthe start of every period and email the customer its pay link, where\nthey pay with any method your checkout offers. An invoice stays payable\nfor its window (7 days by default) and we remind the customer before it\ncloses; by default the subscription is canceled when it closes unpaid.\nThe subscriptions live in your API key's project.\n\nCreate takes an `Idempotency-Key`: send the same key again after a\ntimeout or a 5xx and you get the first subscription, with\n`Idempotent-Replayed: true`, and nothing is billed twice."
     },
     {
+      "name": "SubBusinessService",
+      "description": "Sub-businesses: your clients, onboarded through your platform.\nOnly a business we have switched on as a platform may call these routes;\nany other key answers `403 platform_not_enabled`.\n\nAuthenticate with `Authorization: Bearer sk_…`."
+    },
+    {
+      "name": "SubBusinessPayoutAccountService",
+      "description": "The bank account a sub-business is paid out to.\n\nA sub-business's balance is withdrawn only to an account in its own legal\nname: add the account here, name it on the verification draft\n(`payoutAccountId`), and once our team approves the verification and the\nholder name matches the business's legal name, it becomes the primary\npayout account. An account in anyone else's name, your platform's\nincluded, never becomes one. Only a business we have switched on as a\nplatform may call this route (`403 platform_not_enabled`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
+    },
+    {
       "name": "SubBusinessVerificationService",
       "description": "A sub-business's verification, put together by its platform.\n\nThe same requests and rules as a business's own verification, for one of\nyour sub-businesses. Only a business we have switched on as a platform\nmay call these routes (`403 platform_not_enabled`); another platform's\nsub-business, or an id that is not one of yours, answers\n`404 sub_business_not_found`, and one of your owned accounts (your own\nbusiness under another name, opened in the dashboard) `409\nowned_account_dashboard_only`: it follows your own verification. Sending\nthe verification for review needs\nyour client's consent record: when they agreed, from which address, and to\nwhich version of the consent text.\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
@@ -45,14 +53,6 @@
     {
       "name": "SubBusinessVerificationPapersService",
       "description": "The details a sub-business's papers say, typed by its platform on a\nwizard draft (ADR-0059): the business's licence and tax numbers, founding\ndate and place, registered address, optionally the village and merchant\ncategory, and each person's birth place and date, home address, sex and\noccupation. A reviewer checks them against the uploaded papers before\ndeciding. While a wizard draft asks for them, `missing` names\n`registered_papers` and `person_papers` (with `personId`), and the draft\ncannot be sent without them; it is sent without a village or a merchant\ncategory. Not available to every platform yet (`400 feature_unavailable`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
-    },
-    {
-      "name": "SubBusinessService",
-      "description": "Sub-businesses: your clients, onboarded through your platform.\nOnly a business we have switched on as a platform may call these routes;\nany other key answers `403 platform_not_enabled`.\n\nAuthenticate with `Authorization: Bearer sk_…`."
-    },
-    {
-      "name": "SubBusinessPayoutAccountService",
-      "description": "The bank account a sub-business is paid out to.\n\nA sub-business's balance is withdrawn only to an account in its own legal\nname: add the account here, name it on the verification draft\n(`payoutAccountId`), and once our team approves the verification and the\nholder name matches the business's legal name, it becomes the primary\npayout account. An account in anyone else's name, your platform's\nincluded, never becomes one. Only a business we have switched on as a\nplatform may call this route (`403 platform_not_enabled`).\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
     {
       "name": "VerificationReferenceService",
@@ -83,8 +83,12 @@
       "description": "Your project's settlement runs: each business day, the paid payments\nthat settled into the available balance, with what they captured, what\nthe platform charged and what reached the balance.\n\nAuthenticate with `Authorization: Bearer sk_…`."
     },
     {
+      "name": "DisbursementFundingService",
+      "description": "Payouts are sent from your project's disbursement balance. Fill it with a\ntop-up by bank transfer (no fee), or move money to it from the available\nbalance your payments settle into, here. A move costs the same as a\nwithdrawal, on top of the payout's own fee when you later send the money,\nso read the quote first. It is booked at once and cannot be moved back."
+    },
+    {
       "name": "PayoutService",
-      "description": "Payouts send money from your project's available balance to a saved\nbeneficiary's bank account or e-wallet. A payout you request reserves its\nmoney at once and waits in `pending_approval` until the platform's team\napproves it; it is then `processing` until the\nprovider reports it `paid` or `failed`. Learn the outcome from the\n`payout.paid`, `payout.failed`, `payout.rejected` and `payout.canceled`\nwebhooks, or read the payout again.\n\nAuthenticate with `Authorization: Bearer sk_live_…` (or `sk_test_…`).\nEvery POST takes an `Idempotency-Key`: send the same key again after a\ntimeout or a 5xx and you get the first answer's status with the payout as\nit is now, with `Idempotent-Replayed: true`, and nothing happens twice."
+      "description": "Payouts send money from your project's disbursement balance (`disbursement`\nin the balance; fill it with a top-up or a disbursement funding) to a saved\nbeneficiary's bank account or e-wallet. A payout you request reserves its\nmoney at once and waits in `pending_approval` until the platform's team\napproves it; it is then `processing` until the\nprovider reports it `paid` or `failed`. Learn the outcome from the\n`payout.paid`, `payout.failed`, `payout.rejected` and `payout.canceled`\nwebhooks, or read the payout again.\n\nAuthenticate with `Authorization: Bearer sk_live_…` (or `sk_test_…`).\nEvery POST takes an `Idempotency-Key`: send the same key again after a\ntimeout or a 5xx and you get the first answer's status with the payout as\nit is now, with `Idempotent-Replayed: true`, and nothing happens twice."
     }
   ],
   "paths": {
@@ -95,7 +99,7 @@
           "BalanceService"
         ],
         "summary": "Get balance",
-        "description": "Retrieves the project's balance in IDR: what it may pay out now, what\nis captured and waiting to settle, and what requested payouts hold,\nplus a crypto balance per coin it holds.",
+        "description": "Retrieves the project's balance in IDR: what it may withdraw now, what\nis captured and waiting to settle, and what requested payouts hold,\nplus a crypto balance per coin it holds.",
         "responses": {
           "200": {
             "description": "The resource.",
@@ -165,7 +169,7 @@
           "BalanceService"
         ],
         "summary": "List balance transactions",
-        "description": "Lists the movements of the project's available money, newest first,\na page at a time: each settlement in, each payout out, each reversal,\nwith the available balance it left. A cursor is valid only with the\nfilters of the request that issued it.",
+        "description": "Lists the movements of the project's available money (or, with\n`balance=disbursement`, of its disbursement balance), newest first,\na page at a time: each settlement in, each payout out, each reversal,\nwith the balance it left. The available money is what error messages and\nthe dashboard call the sales balance. A cursor is valid only with the\nfilters of the request that issued it.",
         "parameters": [
           {
             "name": "limit",
@@ -239,6 +243,26 @@
               "maxLength": 64
             },
             "description": "Only movements created before this RFC 3339 time."
+          },
+          {
+            "name": "balance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": ""
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "disbursement"
+                  ]
+                }
+              ]
+            },
+            "description": "Which balance's movements: `available` (the default) or\n`disbursement`."
           }
         ],
         "responses": {
@@ -572,6 +596,190 @@
           "scope": "project",
           "permissions": [
             "project.subscriptions.read"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 600,
+          "windowSeconds": 60
+        }
+      }
+    },
+    "/api/merchant/v1/disbursement-fundings": {
+      "post": {
+        "operationId": "DisbursementFundingService_CreateDisbursementFunding",
+        "tags": [
+          "DisbursementFundingService"
+        ],
+        "summary": "Create disbursement funding",
+        "description": "Moves an amount from the project's available balance to its disbursement\nbalance, for the fee the quote showed. `expectedTotal` is the quote's\n`total`: when the fee changed since, the answer is `409\ndisbursement_funding_fee_changed` and nothing is moved. An available\nbalance that does not cover the total is `409 insufficient_balance`, a\nmerchant that owes the platform `409 outstanding_debt`, one that cannot\nsend money now `403 merchant_not_live`, an archived project `403\nproject_archived`, and a currency other than IDR `400\ncurrency_not_supported`.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A key you choose, unique per request you mean (FIN-001): 1 to 255 printable ASCII characters, kept at least 24 hours. A retry with the same key and body answers with the first status and the object as it stands now, and nothing is done twice; the same key with another body is `422 idempotency_key_reused`.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x20-\\x7E]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/merchant.payout.v1.CreateDisbursementFundingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created resource.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.payout.v1.DisbursementFunding"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Idempotency"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.payouts.write"
+          ]
+        },
+        "x-rate-limit": {
+          "max": 50,
+          "windowSeconds": 5
+        }
+      }
+    },
+    "/api/merchant/v1/disbursement-fundings/quote": {
+      "get": {
+        "operationId": "DisbursementFundingService_GetDisbursementFundingQuote",
+        "tags": [
+          "DisbursementFundingService"
+        ],
+        "summary": "Get disbursement funding quote",
+        "description": "Prices a move without booking it: the fee, the total that would leave the\navailable balance and whether that balance covers it. An amount that is not\na number above zero with at most two decimals is `400 invalid_amount`.",
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "minLength": 1
+            },
+            "description": "What must arrive in the disbursement balance, in IDR (\"100000\")."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/merchant.payout.v1.DisbursementFundingQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Authentication"
+          },
+          "403": {
+            "$ref": "#/components/responses/Permission"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimit"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": {
+          "principalKinds": [
+            "api_key"
+          ],
+          "scope": "project",
+          "permissions": [
+            "project.payouts.read"
           ]
         },
         "x-rate-limit": {
@@ -1183,7 +1391,7 @@
           "PaymentLinkService"
         ],
         "summary": "Create payment link",
-        "description": "Creates an active payment link. A business that is not live answers\n`403 merchant_not_live`, and an archived project `403 project_archived`.\nAn `amount` that none of the link's methods accepts (every one has a\nhigher minimum or a lower maximum) answers\n`400 amount_outside_method_limits`.\nA retry with the same `Idempotency-Key` and\nbody answers the first link with `Idempotent-Replayed: true`; the key\nwith another body answers `422 idempotency_key_reused`.",
+        "description": "Creates an active payment link. A business that is not live answers\n`403 merchant_not_live`, and an archived project `403 project_archived`.\nAn `amount` that none of the link's methods accepts (every one has a\nhigher minimum or a lower maximum) answers\n`400 amount_outside_method_limits`.\nWith `items`, a product your project does not have answers\n`404 product_not_found`, an archived one `409 product_archived`, and an\n`amount` that is not the items' total `409 items_total_mismatch` (one\nno link could ask, such as `0`, `400 invalid_amount`).\nA retry with the same `Idempotency-Key` and\nbody answers the first link with `Idempotent-Replayed: true`; the key\nwith another body answers `422 idempotency_key_reused`.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1244,6 +1452,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
@@ -1448,7 +1659,7 @@
           "PaymentLinkService"
         ],
         "summary": "Cancel payment link",
-        "description": "Cancels a link that took no payment: it is no longer listed and its\ncheckout page says it was canceled. A link that took any payment,\npending or paid, answers `409 payment_link_has_payments`: close it\ninstead. A canceled link is answered as it is. No `Idempotency-Key`,\nas for close.\nAn invoice's link (`source` `subscription_invoice`) answers\n`409 payment_link_from_subscription`: it closes with its invoice.",
+        "description": "Cancels a link that took no payment: it is no longer listed and its\ncheckout page says it was canceled. A link that took any payment,\npending or paid, answers `409 payment_link_has_payments`: close it\ninstead. A canceled link is answered as it is. No `Idempotency-Key`,\nas for close.\nAn invoice's link (`source` `subscription_invoice`) answers\n`409 payment_link_from_subscription`: it closes with its invoice.\nAn invoice made in the dashboard answers `409 payment_link_from_invoice`:\nit is voided there instead.",
         "parameters": [
           {
             "name": "id",
@@ -1535,7 +1746,7 @@
           "PaymentLinkService"
         ],
         "summary": "Close payment link",
-        "description": "Stops an active link taking payments. A link already closed, or past\nits expiry, is answered as it is; a canceled one answers\n`409 invalid_state_transition`. It moves no money and is idempotent by\nstate, so it takes no `Idempotency-Key`.\nAn invoice's link (`source` `subscription_invoice`) answers\n`409 payment_link_from_subscription`: it closes with its invoice.",
+        "description": "Stops an active link taking payments. A link already closed, or past\nits expiry, is answered as it is; a canceled one answers\n`409 invalid_state_transition`. It moves no money and is idempotent by\nstate, so it takes no `Idempotency-Key`.\nAn invoice's link (`source` `subscription_invoice`) answers\n`409 payment_link_from_subscription`: it closes with its invoice.\nAn invoice made in the dashboard answers `409 payment_link_from_invoice`:\nit is voided there instead.",
         "parameters": [
           {
             "name": "id",
@@ -1622,7 +1833,7 @@
           "PaymentLinkService"
         ],
         "summary": "Reopen payment link",
-        "description": "Lets a closed link take payments again. An active link is answered as\nit is; one past its expiry, or canceled, answers\n`409 invalid_state_transition`. A business that is not live answers\n`403 merchant_not_live`, and an archived project `403 project_archived`.\nNo `Idempotency-Key`, as for close.\nAn invoice's link (`source` `subscription_invoice`) answers\n`409 payment_link_from_subscription`: it closes with its invoice.",
+        "description": "Lets a closed link take payments again. An active link is answered as\nit is; one past its expiry, or canceled, answers\n`409 invalid_state_transition`. A business that is not live answers\n`403 merchant_not_live`, and an archived project `403 project_archived`.\nNo `Idempotency-Key`, as for close.\nAn invoice's link (`source` `subscription_invoice`) answers\n`409 payment_link_from_subscription`: it closes with its invoice.\nAn invoice made in the dashboard answers `409 payment_link_from_invoice`:\nit is voided there instead.",
         "parameters": [
           {
             "name": "id",
@@ -2089,7 +2300,7 @@
                         "format": "uri"
                       }
                     ],
-                    "description": "Where a redirect sends the payer back to when they finish: an absolute\n`https://` URL, at most 2048 characters. Omit it to let the provider\ndecide."
+                    "description": "Where a redirect sends the payer back to when they finish: an absolute\n`https://` URL, at most 2048 characters. Omit it to let the provider\ndecide; where the provider needs one, the payer comes back to a page of\nours that shows the payment's status."
                   }
                 },
                 "required": [
@@ -2503,7 +2714,7 @@
           "PayoutService"
         ],
         "summary": "Create payout",
-        "description": "Requests a payout and reserves its money (`debit`) from the project's\navailable balance. The `reference` is your own id and is unique in the\nproject; reusing it answers `409 duplicate_reference`, with the existing\npayout's id in `error.details[0].id`. The beneficiary must exist\n(`404 beneficiary_not_found`), not be deleted (`409\nbeneficiary_deleted`) and have a passing name check\n(`409 name_check_required`, `409 name_check_failed`; `409\nname_check_pending` while staff verify the account by hand). The balance must\ncover the debit (`409 insufficient_balance`), and the amount the fee\nwhen the beneficiary bears it (`400 amount_below_fee`). A merchant that\ncannot send money now is `403 merchant_not_live`, an archived project\n`403 project_archived`, and a merchant that owes the platform\n`409 outstanding_debt`. A sub-business cannot pay out to an account its\nplatform, or one of the platform's own accounts, has saved\n(`400 platform_account_not_allowed`).",
+        "description": "Requests a payout and reserves its money (`debit`) from the project's\ndisbursement balance. The `reference` is your own id and is unique in the\nproject; reusing it answers `409 duplicate_reference`, with the existing\npayout's id in `error.details[0].id`. The beneficiary must exist\n(`404 beneficiary_not_found`), not be deleted (`409\nbeneficiary_deleted`) and have a passing name check\n(`409 name_check_required`, `409 name_check_failed`; `409\nname_check_pending` while the check waits for its answer), and have\nbeen saved at least 24 hours ago (`409 beneficiary_waiting_period`, its\nmessage names the time it can be paid from: ask again then). An account\nat a bank payouts do not go to now is `409 bank_not_supported`: pay an\naccount at another bank. After staff\nreset the two-factor sign-in of a member who can send the business's\nmoney, every payout is `409 mfa_reset_waiting_period` for a while\n(normally 24 hours); its message names when it ends. The disbursement\nbalance must cover the debit (`409 insufficient_balance`), and the amount the fee\nwhen the beneficiary bears it (`400 amount_below_fee`). A business with\nno price for a payout to this kind of account yet gets `409\npayout_not_priced`: contact support to have it set. A merchant that\ncannot send money now is `403 merchant_not_live`, an archived project\n`403 project_archived`, and a merchant that owes the platform\n`409 outstanding_debt`. A sub-business cannot pay out to an account its\nplatform, or one of the platform's own accounts, has saved\n(`400 platform_account_not_allowed`). A payout made here is always a\ndisbursement, money for someone else: from the default project, an\naccount in the business's own legal name is `409\nown_account_needs_withdrawal`, and that money is taken out with a\nwithdrawal in the dashboard. Two may still be paid to their own account\nhere: a platform's client account, which its platform pays with the\nclient's key, and a project that is not the default one, which no\nwithdrawal takes from.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -2692,7 +2903,7 @@
           "PayoutService"
         ],
         "summary": "Cancel payout",
-        "description": "Cancels a payout still waiting for approval and returns it, `canceled`:\nits debit goes back to the available balance. A payout that left\n`pending_approval` cannot be canceled (`409 invalid_state_transition`),\nand neither can one canceled already under another key; a retry with\nthe same key answers the canceled payout.",
+        "description": "Cancels a payout still waiting for approval and returns it, `canceled`:\nits debit goes back to the balance it was taken from. A payout that left\n`pending_approval` cannot be canceled (`409 invalid_state_transition`),\nand neither can one canceled already under another key; a retry with\nthe same key answers the canceled payout.",
         "parameters": [
           {
             "name": "id",
@@ -3704,7 +3915,7 @@
           "SubBusinessBalanceService"
         ],
         "summary": "List sub business balance transactions",
-        "description": "Lists the movements of the sub-business's available money, newest\nfirst, a page at a time, as `ListBalanceTransactions` does for your own\nproject. A cursor is valid only with the sub-business and the filters of\nthe request that issued it.",
+        "description": "Lists the movements of the sub-business's available money, newest\nfirst, a page at a time, as `ListBalanceTransactions` does for your own\nproject. Resend the same sub-business and filters with the cursor of\nthe request that issued it.",
         "parameters": [
           {
             "name": "subBusinessId",
@@ -3788,6 +3999,26 @@
               "maxLength": 64
             },
             "description": "Only movements created before this RFC 3339 time."
+          },
+          {
+            "name": "balance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": ""
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "disbursement"
+                  ]
+                }
+              ]
+            },
+            "description": "Which balance's movements: `available` (the default) or\n`disbursement`."
           }
         ],
         "responses": {
@@ -3863,7 +4094,7 @@
           "SubBusinessPayoutAccountService"
         ],
         "summary": "Create sub business payout account",
-        "description": "Adds a bank account for the sub-business. An account it already has is\n`409 beneficiary_exists`, with that account's id in `details[0].id`, so a\nretry after a lost answer finds the one it made; past the business's caps\non saving accounts is `429 beneficiary_limit_reached`; an account held\nin your platform's legal name is `400 platform_holder_not_allowed`.",
+        "description": "Adds a bank account for the sub-business. An account it already has is\n`409 beneficiary_exists`, with that account's id in `details[0].id`, so a\nretry after a lost answer finds the one it made; past the business's caps\non saving accounts is `429 beneficiary_limit_reached`; an account held\nin your platform's legal name is `400 platform_holder_not_allowed`, and one at a bank\npayouts do not go to now `409 bank_not_supported`.",
         "parameters": [
           {
             "name": "subBusinessId",
@@ -4393,13 +4624,13 @@
                       "professional_services",
                       "other"
                     ],
-                    "description": "Optional: what the business does, from this short list."
+                    "description": "What the business does, from this short list. Optional with a\n`legal_form` until the draft is sent. An individual (no `legal_form`)\ngives it with `product_description` in one save\n(`400 invalid_industry` or `400 invalid_product_description` when one\nis missing); both blank keeps what the draft holds, and the draft is\nnot sent until it has them (`missing` names `industry` and\n`product_description`)."
                   },
                   "productDescription": {
                     "type": "string",
                     "maxLength": 280,
                     "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
-                    "description": "Optional: what it sells, at most 280 characters\n(`400 invalid_product_description`)."
+                    "description": "What it sells, 10 to 280 characters\n(`400 invalid_product_description`); for an individual, see `industry`."
                   },
                   "opsCountry": {
                     "type": "string",
@@ -8351,7 +8582,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the project may pay out now. A requested payout has already left\nit."
+            "description": "The money from the project's payments that it may withdraw or move to its\ndisbursement balance now. A requested withdrawal has already left it."
           },
           "pending": {
             "anyOf": [
@@ -8415,6 +8646,17 @@
               }
             ],
             "description": "The part of `pending` the payment channel has settled whose money is\nstill on its way to our bank (payments from abroad). It gets a release\ndate once the money arrives and cannot be withdrawn until then."
+          },
+          "disbursement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The disbursement balance: what the project may send to other people now,\nfrom top-ups and from money moved there. A requested payout has already\nleft it."
           }
         },
         "required": [
@@ -8426,12 +8668,13 @@
           "crypto",
           "processing",
           "pendingIsCeiling",
-          "awaitingFunds"
+          "awaitingFunds",
+          "disbursement"
         ]
       },
       "merchant.balance.v1.BalanceTransaction": {
         "type": "object",
-        "description": "BalanceTransaction is one movement of a project's available money.",
+        "description": "BalanceTransaction is one movement of a project's available money, or of its\ndisbursement balance.",
         "properties": {
           "id": {
             "type": "string",
@@ -8465,7 +8708,7 @@
                 "type": "null"
               }
             ],
-            "description": "The available balance this movement left."
+            "description": "The balance this movement left: the available balance, or the\ndisbursement balance when that is the one listed."
           },
           "sourceId": {
             "type": "string",
@@ -8482,6 +8725,17 @@
             ],
             "format": "date-time",
             "description": "When the movement was booked."
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fee inside `amount`, on the available balance's side of a move to the\ndisbursement balance; what arrived there is `amount` less it. Null on the\ndisbursement balance's side, which holds no fee, and for any other\nmovement."
           }
         },
         "required": [
@@ -8492,7 +8746,8 @@
           "balanceAfter",
           "sourceId",
           "description",
-          "createdAt"
+          "createdAt",
+          "fee"
         ]
       },
       "merchant.balance.v1.CreateTestFundsRequest": {
@@ -10136,6 +10391,14 @@
               "$ref": "#/components/schemas/merchant.business.v1.SubBusinessVerificationShareholder"
             },
             "description": "The shareholders declared by name only (at or below 25%, or a CV's\nlimited partners), oldest first."
+          },
+          "industry": {
+            "type": "string",
+            "description": "What the business does, from the dashboard's short list, for a draft\nwithout the wizard (an individual, who declares it on the business\nstep); \"\" until given, and on a wizard draft, whose `wizard` carries\nit. Accept a value you do not know yet."
+          },
+          "productDescription": {
+            "type": "string",
+            "description": "What it sells, as typed, for a draft without the wizard; \"\" until\ngiven, and on a wizard draft."
           }
         },
         "required": [
@@ -10150,7 +10413,9 @@
           "country",
           "registrationNumber",
           "wizard",
-          "shareholders"
+          "shareholders",
+          "industry",
+          "productDescription"
         ]
       },
       "merchant.business.v1.SubBusinessVerificationMissingItem": {
@@ -10673,6 +10938,25 @@
           "wallet"
         ]
       },
+      "merchant.payment.v1.CreatePaymentLinkItem": {
+        "type": "object",
+        "description": "CreatePaymentLinkItem is one product a new link sells and how many of it.",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "pattern": "^prd_[0-9a-f-]{36}$",
+            "description": "The product's id (`prd_…`), as the dashboard's Products page shows it."
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 999,
+            "description": "How many, 1 to 999."
+          }
+        },
+        "additionalProperties": false
+      },
       "merchant.payment.v1.CreatePaymentLinkRequest": {
         "type": "object",
         "description": "CreatePaymentLinkRequest is the payment link to create.",
@@ -10685,7 +10969,7 @@
           },
           "amount": {
             "$ref": "#/components/schemas/type.v1.MoneyInput",
-            "description": "What every payer pays: a positive IDR amount with at most 2 decimals.\nOmit it, or send `null`, to let the payer enter the amount."
+            "description": "What every payer pays: a positive amount with at most 2 decimals. In\n`IDR`, or in `USD`, `MYR` or `SGD` for a link paid by card alone: the\npayer is charged exactly that price, and the payment is worth rupiah at\nthe rate when they press Pay. The cost of converting it is yours, and\nyour balance is credited less if the rate falls before then. A currency no\nmethod of the link can charge, or one other than `IDR` with `items` or a\nsupport page, answers `400 currency_not_supported`; with no exchange rate\nto be had, `503 exchange_rate_unavailable`: send the same request again.\nOmit it, or send `null`, to let the payer enter the amount, in `IDR`."
           },
           "instruments": {
             "type": "array",
@@ -10694,7 +10978,7 @@
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$"
             },
             "maxItems": 30,
-            "description": "The instruments the payer may choose from (\"BCA\", \"QRIS\", \"GOPAY\"),\nat most 30, each once: virtual accounts, QRIS, e-wallets, wallets\nand QR codes abroad, and the card (`CARD`). Omit it,\nor send `[]`, to offer every instrument the payer can use."
+            "description": "The instruments the payer may choose from (\"BCA\", \"QRIS\", \"GOPAY\"),\nat most 30, each once: virtual accounts, QRIS, e-wallets, wallets\nand QR codes abroad, and the card (`CARD`). Omit it,\nor send `[]`, to offer every instrument the payer can use. `CARD`\noffers Apple Pay and Google Pay with it, so a payment's instrument\nmay be `APPLE_PAY` or `GOOGLE_PAY`."
           },
           "successRedirectUrl": {
             "type": "string",
@@ -10731,7 +11015,7 @@
             },
             "maxItems": 3,
             "uniqueItems": true,
-            "description": "The payer details a payer must give before paying (\"name\", \"email\",\n\"phone\"), each once. Omit it, or send `[]`, to leave every detail\noptional."
+            "description": "The payer details a payer must give before paying (\"name\", \"email\",\n\"phone\"), each once. Omit it, or send `[]`, and the pay page shows the\nname alone, as an optional field: a payment may then carry no name (a\nsupport page always requires it). An email or phone that is not required\nis not asked for, unless the method needs it (OVO the phone, some cards\nthe email)."
           },
           "expiredRedirectUrl": {
             "type": "string",
@@ -10766,6 +11050,14 @@
             },
             "maxItems": 3,
             "description": "Up to 3 questions the pay page asks every payer, in this order, besides\ntheir name, email and phone (\"Occupation\", \"Field of study\"). Answers\ncome back on the payment as `payer.customFields`. Never ask for an ID\nnumber, card or bank details, a password, health or religion: a label\nthat does answers `400 invalid_payment_link` on `customFields`.\nOmit it, or send `[]`, for none. They never change once the link is\nmade."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/merchant.payment.v1.CreatePaymentLinkItem"
+            },
+            "maxItems": 100,
+            "description": "The products the link sells and how many of each: active products of the\nlink's project, at most 100 items; the same product twice is added up.\nThe link's `amount` is then their total at today's prices, and the payer\nsees each one before paying. Names and prices are copied when the link\nis made: editing or archiving a product later never changes the link.\nLeave `amount` out, or send the total you expect: another valid amount\nanswers `409 items_total_mismatch`, with the total in `error.details`. An\narchived product answers `409 product_archived`, one you do not have\n`404 product_not_found`. Not with a support page. Omit it, or send `[]`,\nfor a link without products."
           }
         },
         "required": [
@@ -10816,7 +11108,7 @@
           },
           "amount": {
             "$ref": "#/components/schemas/type.v1.MoneyInput",
-            "description": "What the payer pays: a positive amount with at most the currency's\ndecimals (IDR: 2)."
+            "description": "What the payer pays: a positive `IDR` amount with at most 2 decimals.\nAny other currency answers `400 currency_not_supported`: use a payment\nlink to charge a price in `USD`, `MYR` or `SGD`."
           },
           "description": {
             "type": "string",
@@ -11203,7 +11495,8 @@
                 "enum": [
                   "va",
                   "qris",
-                  "ewallet"
+                  "ewallet",
+                  "store"
                 ]
               },
               {
@@ -11748,7 +12041,7 @@
                 "type": "null"
               }
             ],
-            "description": "What you asked the payer to pay."
+            "description": "What you asked the payer to pay. For a link priced in another currency,\nthat price's worth in rupiah when the payer pressed Pay."
           },
           "amountReceived": {
             "anyOf": [
@@ -11999,7 +12292,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the payer is charged: the payment's amount, plus the fee when the\npayer bears it, in the currency the provider charges."
+            "description": "What the payer is charged: the payment's amount, plus the fee when the\npayer bears it, in the currency the provider charges. For a payment of a\nlink priced in another currency, exactly that price."
           },
           "nextAction": {
             "anyOf": [
@@ -12247,7 +12540,7 @@
                 "type": "null"
               }
             ],
-            "description": "What every payer pays; `null` when the payer enters the amount."
+            "description": "What every payer pays, in the currency you set it in; `null` when the\npayer enters the amount. A payment's own `amount` is always its rupiah\nvalue, and its `latestAttempt.charge` what the payer was charged."
           },
           "status": {
             "anyOf": [
@@ -12377,6 +12670,13 @@
               "$ref": "#/components/schemas/merchant.payment.v1.PaymentLinkCustomField"
             },
             "description": "The questions the pay page asks every payer, in order; `[]` when none."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/merchant.payment.v1.PaymentLinkItem"
+            },
+            "description": "The products the link was made with, in order, at the price they had\nthen; their amounts add up to `amount`. `[]` for a link without\nproducts, and always `[]` in a list: retrieve the link to read them."
           }
         },
         "required": [
@@ -12402,7 +12702,8 @@
           "source",
           "invoice",
           "reference",
-          "customFields"
+          "customFields",
+          "items"
         ]
       },
       "merchant.payment.v1.PaymentLinkCustomField": {
@@ -12540,6 +12841,49 @@
           "periodEnd"
         ]
       },
+      "merchant.payment.v1.PaymentLinkItem": {
+        "type": "object",
+        "description": "PaymentLinkItem is one product a link sells, as it was when the link was\nmade.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The product's name then."
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many, 1 to 999."
+          },
+          "unitPrice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's price then."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`unitPrice` times `quantity`."
+          }
+        },
+        "required": [
+          "name",
+          "quantity",
+          "unitPrice",
+          "amount"
+        ]
+      },
       "merchant.payment.v1.PaymentLinkPlatformFee": {
         "type": "object",
         "description": "PaymentLinkPlatformFee is the extra fee an older link was set to add on\ntop of its price: exactly one of `amount` and `rate` is set. No payment\nadds it any more.",
@@ -12661,14 +13005,15 @@
                   "bank_transfer",
                   "crypto",
                   "wallet_abroad",
-                  "qr_abroad"
+                  "qr_abroad",
+                  "store"
                 ]
               },
               {
                 "type": "string"
               }
             ],
-            "description": "va, qris, ewallet, card, bank_transfer, crypto, wallet_abroad or qr_abroad. Accept a value\nyou do not know yet."
+            "description": "va, qris, ewallet, card, bank_transfer, crypto, wallet_abroad, qr_abroad or store. Accept a value\nyou do not know yet."
           },
           "instrument": {
             "type": "string",
@@ -12824,7 +13169,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the payer gets back, in the currency they were charged in: for a\nfull refund everything the payer paid, a fee they bore included, less\nthe unique code that stays with us; for a partial one the part our\nstaff approved. Larger than `amount` when the payer bore a fee. What\nleaves your balance is this plus the payment method's refund fee (and, for\na payment charged in another currency, the exchange estimate); the\nrefund's activity row `net` shows that debit once it succeeds."
+            "description": "What the payer gets back, in the currency they were charged in: for a\nfull refund everything the payer paid, a fee they bore included, less\nthe unique code that stays with us; for a partial one the part our\nstaff approved. Larger than `amount` when the payer bore a fee. What\nleaves your balance is this plus the payment method's refund fee; for a\npayment charged in another currency it is your price's part of this at the\napproval's rate, plus that fee and the exchange estimate. The\nrefund's activity row `net` shows that debit once it succeeds."
           },
           "requestedCharge": {
             "anyOf": [
@@ -13171,6 +13516,25 @@
           "accountNumberLast4"
         ]
       },
+      "merchant.payout.v1.CreateDisbursementFundingRequest": {
+        "type": "object",
+        "description": "CreateDisbursementFundingRequest is the amount to move and the total the\ncaller agreed to.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/type.v1.MoneyInput",
+            "description": "What must arrive in the disbursement balance, in IDR."
+          },
+          "expectedTotal": {
+            "$ref": "#/components/schemas/type.v1.MoneyInput",
+            "description": "The `total` of the quote shown before the move. A fee that changed since\nis refused, never charged."
+          }
+        },
+        "required": [
+          "amount",
+          "expectedTotal"
+        ],
+        "additionalProperties": false
+      },
       "merchant.payout.v1.CreatePayoutRequest": {
         "type": "object",
         "description": "CreatePayoutRequest is the payout you ask for.",
@@ -13256,6 +13620,135 @@
           "holderName",
           "bankAccount",
           "ewallet"
+        ]
+      },
+      "merchant.payout.v1.DisbursementFunding": {
+        "type": "object",
+        "description": "DisbursementFunding is a booked move from the available balance to the\ndisbursement balance.",
+        "properties": {
+          "object": {
+            "type": "string",
+            "description": "Always \"disbursement_funding\"."
+          },
+          "id": {
+            "type": "string",
+            "description": "The move's id (`bmv_…`)."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What arrived in the disbursement balance."
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fee of the move, tax included."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What left the available balance."
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was booked."
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "amount",
+          "fee",
+          "total",
+          "createdAt"
+        ]
+      },
+      "merchant.payout.v1.DisbursementFundingQuote": {
+        "type": "object",
+        "description": "DisbursementFundingQuote is what moving an amount to the disbursement\nbalance costs now.",
+        "properties": {
+          "object": {
+            "type": "string",
+            "description": "Always \"disbursement_funding_quote\"."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What arrives in the disbursement balance."
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fee of the move, tax included: the same price as a withdrawal of\nthis amount."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What leaves the available balance: `amount` plus `fee`. Send it back as\n`expectedTotal`."
+          },
+          "available": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The available balance now."
+          },
+          "covered": {
+            "type": "boolean",
+            "description": "True when `available` covers `total` now. The move checks again."
+          }
+        },
+        "required": [
+          "object",
+          "amount",
+          "fee",
+          "total",
+          "available",
+          "covered"
         ]
       },
       "merchant.payout.v1.EwalletDestination": {
@@ -13397,7 +13890,7 @@
                 "type": "null"
               }
             ],
-            "description": "What leaves your available balance: reserved when you request the\npayout, returned in full when it ends unpaid."
+            "description": "What leaves your disbursement balance (your available balance for a\nwithdrawal): reserved when the payout is requested, returned in full to\nthe same balance when it ends unpaid."
           },
           "beneficiary": {
             "type": "string",
@@ -13478,7 +13971,7 @@
                 "type": "string"
               }
             ],
-            "description": "withdrawal: your own balance to your own withdraw account, requested on the dashboard.\ndisbursement: money sent to someone else, as every payout this API creates is. Each has its own fee. Accept\na value you do not know yet."
+            "description": "withdrawal: your own balance to your own withdraw account, requested on the dashboard.\ndisbursement: every payout this API creates, normally money sent to someone else. Each has its own fee. Accept\na value you do not know yet."
           }
         },
         "required": [
@@ -13694,6 +14187,24 @@
           "object"
         ]
       },
+      "type.v1.DisplayPaymentCode": {
+        "type": "object",
+        "description": "DisplayPaymentCode is a code the payer shows at a store's till, where they\npay the exact charge in cash or by debit card.",
+        "properties": {
+          "store": {
+            "type": "string",
+            "description": "The store's instrument code: ALFAMART (also paid at Alfamidi, Lawson and\nDan+Dan) or INDOMARET. Accept a value you do not know yet."
+          },
+          "code": {
+            "type": "string",
+            "description": "The payment code. Show it as it is, digits and all."
+          }
+        },
+        "required": [
+          "store",
+          "code"
+        ]
+      },
       "type.v1.DisplayQr": {
         "type": "object",
         "description": "DisplayQr is a QR code the payer scans with a banking or e-wallet app.\nEither `data` is set, or the provider draws the code itself and only\n`imageUrl` is.",
@@ -13821,14 +14332,15 @@
                   "display_va",
                   "display_qr",
                   "redirect",
-                  "open_app"
+                  "open_app",
+                  "display_payment_code"
                 ]
               },
               {
                 "type": "string"
               }
             ],
-            "description": "display_va: show a virtual account number the payer transfers to.\ndisplay_qr: render a QR code (QRIS) the payer scans.\nredirect: send the payer to a URL (an e-wallet or a bank's page).\nopen_app: open the payer's app with a deep link (reserved, not sent in\nv1)."
+            "description": "display_va: show a virtual account number the payer transfers to.\ndisplay_qr: render a QR code (QRIS) the payer scans.\nredirect: send the payer to a URL (an e-wallet or a bank's page).\nopen_app: open the payer's app with a deep link (reserved, not sent in\nv1).\ndisplay_payment_code: show a code the payer pays at a store's till."
           },
           "displayVa": {
             "anyOf": [
@@ -13873,6 +14385,17 @@
               }
             ],
             "description": "Set when type is open_app."
+          },
+          "displayPaymentCode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/type.v1.DisplayPaymentCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when type is display_payment_code."
           }
         },
         "required": [
@@ -13880,7 +14403,8 @@
           "displayVa",
           "displayQr",
           "redirect",
-          "openApp"
+          "openApp",
+          "displayPaymentCode"
         ]
       },
       "type.v1.OpenApp": {

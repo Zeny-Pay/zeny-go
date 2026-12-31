@@ -1,7 +1,7 @@
 # AGENTS.md
 
 `github.com/Zeny-Pay/zeny-go` is the Go SDK for the Zeny Merchant API v1. It
-mirrors `@usezeny/node`: payment links, `payments.retrieve`, payouts, Sandbox
+mirrors `@usezeny/node`: payment links, `payments.retrieve`, payouts, moves to the disbursement balance, Sandbox
 test funds and webhook verification. Keep the two SDKs at the same routes.
 
 ## Rules

@@ -51,6 +51,9 @@ type Client struct {
 	Payments *PaymentsService
 	// Payouts creates, reads and cancels payouts.
 	Payouts *PayoutsService
+	// DisbursementFundings moves money from the available balance to the
+	// disbursement balance, which payouts are paid from.
+	DisbursementFundings *DisbursementFundingsService
 	// TestFunds credits test funds to the balance. Sandbox only.
 	TestFunds *TestFundsService
 	// Balance reads the balance and its movements, yours or a sub-business's.
@@ -143,13 +146,14 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 	}
 	t := newTransport(apiKey, cfg)
 	return &Client{
-		PaymentLinks: &PaymentLinksService{t: t},
-		Payments:     &PaymentsService{t: t},
-		Payouts:      &PayoutsService{t: t},
-		TestFunds:    &TestFundsService{t: t},
-		Balance:      &BalanceService{t: t},
-		mode:         mode,
-		t:            t,
+		PaymentLinks:         &PaymentLinksService{t: t},
+		Payments:             &PaymentsService{t: t},
+		Payouts:              &PayoutsService{t: t},
+		DisbursementFundings: &DisbursementFundingsService{t: t},
+		TestFunds:            &TestFundsService{t: t},
+		Balance:              &BalanceService{t: t},
+		mode:                 mode,
+		t:                    t,
 	}, nil
 }
 

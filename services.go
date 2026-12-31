@@ -37,11 +37,13 @@ func call[T any](ctx context.Context, t *transport, r request, set func(*T, *Res
 // PaymentLinksService creates and manages payment links (pl_…).
 type PaymentLinksService struct{ t *transport }
 
-func setLink(l *PaymentLink, r *Response)     { l.LastResponse = r }
-func setList(l *PaymentLinkList, r *Response) { l.LastResponse = r }
-func setPayment(p *Payment, r *Response)      { p.LastResponse = r }
-func setPayout(p *Payout, r *Response)        { p.LastResponse = r }
-func setTestFunds(f *TestFunds, r *Response)  { f.LastResponse = r }
+func setLink(l *PaymentLink, r *Response)                      { l.LastResponse = r }
+func setList(l *PaymentLinkList, r *Response)                  { l.LastResponse = r }
+func setPayment(p *Payment, r *Response)                       { p.LastResponse = r }
+func setPayout(p *Payout, r *Response)                         { p.LastResponse = r }
+func setFunding(f *DisbursementFunding, r *Response)           { f.LastResponse = r }
+func setFundingQuote(q *DisbursementFundingQuote, r *Response) { q.LastResponse = r }
+func setTestFunds(f *TestFunds, r *Response)                   { f.LastResponse = r }
 
 // Create makes an active payment link; share its URL with payers.
 func (s *PaymentLinksService) Create(ctx context.Context, params *CreatePaymentLinkParams, opts ...*RequestOptions) (*PaymentLink, error) {
@@ -171,8 +173,8 @@ func (s *PaymentsService) Retrieve(ctx context.Context, id string) (*Payment, er
 // PayoutsService creates, reads and cancels payouts.
 type PayoutsService struct{ t *transport }
 
-// Create requests a payout and reserves its money from the available
-// balance. Pass the same IdempotencyKey to retry it safely.
+// Create requests a payout and reserves its money from the disbursement
+// balance (fill it with DisbursementFundings or a top-up). Pass the same IdempotencyKey to retry it safely.
 func (s *PayoutsService) Create(ctx context.Context, params *CreatePayoutParams, opts ...*RequestOptions) (*Payout, error) {
 	if params == nil {
 		return nil, errors.New("zeny: params must not be nil")
@@ -198,12 +200,39 @@ func (s *PayoutsService) Cancel(ctx context.Context, id string, opts ...*Request
 	return call(ctx, s.t, request{method: http.MethodPost, path: p, opts: first(opts)}, setPayout)
 }
 
+// ---- Disbursement fundings ----
+
+// DisbursementFundingsService moves money from the available balance to the
+// disbursement balance, which payouts are paid from. A move has a fee, is
+// booked at once and cannot be moved back.
+type DisbursementFundingsService struct{ t *transport }
+
+// Quote prices moving amount (IDR, such as "500000") without booking it. Show
+// its Fee and Total before you move the money.
+func (s *DisbursementFundingsService) Quote(ctx context.Context, amount string) (*DisbursementFundingQuote, error) {
+	if strings.TrimSpace(amount) == "" {
+		return nil, errors.New("zeny: a quote needs an amount")
+	}
+	return call(ctx, s.t, request{method: http.MethodGet, path: "/disbursement-fundings/quote", query: url.Values{"amount": {amount}}}, setFundingQuote)
+}
+
+// Create moves the money. A fee that changed since the quote answers
+// disbursement_funding_fee_changed and nothing is moved. Pass the same
+// IdempotencyKey to retry it safely.
+func (s *DisbursementFundingsService) Create(ctx context.Context, params *CreateDisbursementFundingParams, opts ...*RequestOptions) (*DisbursementFunding, error) {
+	if params == nil {
+		return nil, errors.New("zeny: params must not be nil")
+	}
+	return call(ctx, s.t, request{method: http.MethodPost, path: "/disbursement-fundings", body: params, opts: first(opts)}, setFunding)
+}
+
 // ---- Test funds ----
 
 // TestFundsService credits Sandbox test funds.
 type TestFundsService struct{ t *transport }
 
-// Create credits test funds to the balance. Sandbox (sk_test_) keys only.
+// Create credits test funds to the available balance; move them with
+// DisbursementFundings to try payouts. Sandbox (sk_test_) keys only.
 func (s *TestFundsService) Create(ctx context.Context, params *CreateTestFundsParams, opts ...*RequestOptions) (*TestFunds, error) {
 	if params == nil {
 		return nil, errors.New("zeny: params must not be nil")
@@ -220,7 +249,8 @@ func first(opts []*RequestOptions) *RequestOptions {
 
 // ---- Balance ----
 
-// BalanceService reads the balance and the movements of its available money.
+// BalanceService reads the balance and the movements of its available and
+// disbursement money.
 type BalanceService struct{ t *transport }
 
 func setBalance(b *Balance, r *Response)                     { b.LastResponse = r }
@@ -280,6 +310,7 @@ func (s *BalanceService) list(ctx context.Context, p string, params *ListBalance
 				q.Set(k, v)
 			}
 		}
+		set("balance", string(params.Balance))
 		set("type", string(params.Type))
 		set("createdFrom", params.CreatedFrom)
 		set("createdTo", params.CreatedTo)
