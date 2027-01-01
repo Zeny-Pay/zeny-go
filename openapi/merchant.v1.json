@@ -4772,7 +4772,7 @@
                     "maxLength": 120,
                     "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
                     "minLength": 1,
-                    "description": "The business licence number (NIB, or the registry number abroad)."
+                    "description": "The business licence number: the NIB, the SK Kemenkumham number for an\nIndonesian foundation, which has no NIB, or the registry number abroad."
                   },
                   "taxNumber": {
                     "type": "string",
@@ -10452,7 +10452,7 @@
         "properties": {
           "licenseNumber": {
             "type": "string",
-            "description": "The business licence number."
+            "description": "The business licence number, as on the request."
           },
           "taxNumberSaved": {
             "type": "boolean",
